@@ -3,7 +3,7 @@
   --green-btn: linear-gradient(180deg, #6cf031 0%, #2eb811 52%, #198207 100%);
   --gold-btn: linear-gradient(180deg, #fef08a 0%, #f59e0b 55%, #b45309 100%);
   --blue-btn: linear-gradient(180deg, #38bdf8 0%, #0284c7 55%, #0369a1 100%);
-  --hud-h: clamp(46px, 11.5vh, 64px);
+  --hud-h: clamp(38px, 9.2vh, 52px);
 }
 
 * {
@@ -465,13 +465,13 @@ html, body {
 /* TOP HUD BAR */
 .top-hud {
   height: var(--hud-h);
-  min-height: 46px;
+  min-height: 36px;
   width: 100%;
-  padding: 4px clamp(6px, 1.4vw, 14px);
+  padding: 3px clamp(5px, 1vw, 12px);
   display: grid;
   grid-template-columns: auto 1fr auto 1fr auto;
   align-items: center;
-  gap: clamp(4px, 1vw, 10px);
+  gap: clamp(4px, 0.8vw, 9px);
   background: linear-gradient(180deg, rgba(16, 26, 46, 0.96) 0%, rgba(8, 13, 25, 0.94) 100%);
   border-bottom: 1.5px solid rgba(255, 255, 255, 0.12);
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.48);
@@ -629,8 +629,8 @@ html, body {
 .avatar-timer-frame {
   --timer-pct: 100%;
   --timer-color: #22c55e;
-  width: clamp(38px, 7.8vh, 50px);
-  height: clamp(38px, 7.8vh, 50px);
+  width: clamp(32px, 7.2vh, 46px);
+  height: clamp(32px, 7.2vh, 46px);
   border-radius: 10px;
   padding: 3px;
   background: linear-gradient(145deg, #475569, #1e293b);
@@ -750,6 +750,17 @@ html, body {
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.18);
 }
 
+.hud-fullscreen-btn {
+  border-color: rgba(56, 189, 248, 0.55);
+  color: #bae6fd;
+}
+
+.hud-fullscreen-btn.active {
+  background: linear-gradient(180deg, #0284c7, #075985);
+  border-color: #7dd3fc;
+  color: #ffffff;
+}
+
 .hud-chat-btn {
   width: clamp(32px, 6.2vh, 38px);
   height: clamp(32px, 6.2vh, 38px);
@@ -824,8 +835,8 @@ html, body {
   align-items: center;
   justify-content: space-between;
   position: relative;
-  padding: 2px clamp(4px, 1vw, 12px);
-  gap: clamp(3px, 0.8vw, 8px);
+  padding: 2px clamp(2px, 0.5vw, 8px);
+  gap: clamp(2px, 0.5vw, 6px);
 }
 
 .arena-stage.power-right {
@@ -834,9 +845,9 @@ html, body {
 
 /* Authentic Gunmetal Vertical Power Gauge */
 .power-panel {
-  width: clamp(40px, 6.8vw, 54px);
-  height: min(78%, 296px);
-  min-height: 145px;
+  width: clamp(34px, 4.8vw, 46px);
+  height: min(82%, 300px);
+  min-height: 136px;
   background: linear-gradient(90deg, #1b2436 0%, #2c3a54 50%, #151c2c 100%);
   border: 1.8px solid rgba(203, 213, 225, 0.35);
   border-radius: 17px;
@@ -883,7 +894,7 @@ html, body {
 
 .power-track {
   flex: 1;
-  width: 22px;
+  width: 19px;
   border-radius: 11px;
   background: linear-gradient(90deg, #050811, #0c1322 50%, #050811);
   border: 1.5px solid rgba(148, 163, 184, 0.3);
@@ -947,9 +958,9 @@ html, body {
 
 /* Mechanical Scrolling Fine-Aim Wheel */
 .fine-wheel-panel {
-  width: clamp(30px, 5.2vw, 40px);
-  height: min(64%, 226px);
-  min-height: 118px;
+  width: clamp(24px, 3.6vw, 34px);
+  height: min(68%, 230px);
+  min-height: 112px;
   background: linear-gradient(180deg, #131c2e 0%, #2b3852 50%, #131c2e 100%);
   border: 1.8px solid rgba(203, 213, 225, 0.32);
   border-radius: 15px;
@@ -1364,16 +1375,37 @@ html, body {
   }
 }
 
-/* Short mobile landscape (e.g., 667x375) */
-@media (max-height: 430px) {
+/* Short mobile landscape (e.g., 844x390, 667x375) */
+@media (max-height: 440px) {
   .top-hud {
-    height: 44px;
-    padding: 3px 6px;
+    height: 36px;
+    min-height: 36px;
+    padding: 2px 5px;
+    gap: 4px;
+  }
+  .hud-menu-btn,
+  .spin-cue-btn,
+  .hud-icon-btn {
+    width: 30px;
+    height: 30px;
+  }
+  .avatar-timer-frame {
+    width: 30px;
+    height: 30px;
+  }
+  .arena-stage {
+    padding: 0 2px;
+    gap: 2px;
   }
   .power-panel {
-    height: 82%;
-    min-height: 120px;
-    padding: 5px 4px;
+    width: 34px;
+    height: 88%;
+    min-height: 118px;
+    padding: 4px 3px;
+    border-radius: 13px;
+  }
+  .power-track {
+    width: 18px;
   }
   .power-cue-knob {
     height: 60px;
@@ -1382,11 +1414,13 @@ html, body {
     height: 58px;
   }
   .fine-wheel-panel {
-    height: 70%;
+    width: 24px;
+    height: 76%;
     min-height: 100px;
+    border-radius: 11px;
   }
   .status-banner {
-    top: 16.5%;
+    top: 6px;
     font-size: 10.5px;
     padding: 2px 9px;
   }
@@ -1397,17 +1431,27 @@ html, body {
   .top-hud {
     height: auto;
     min-height: 0;
-    padding: 5px 8px;
+    padding: 4px 6px;
     grid-template-columns: repeat(6, minmax(0, 1fr));
-    row-gap: 5px;
+    row-gap: 4px;
     column-gap: 4px;
+  }
+  .arena-stage {
+    padding: 2px;
+    gap: 2px;
+  }
+  .power-panel {
+    width: 34px;
+  }
+  .fine-wheel-panel {
+    width: 22px;
   }
   .hud-menu-btn {
     grid-column: 1 / 2;
     grid-row: 1;
     justify-self: start;
-    width: 32px;
-    height: 32px;
+    width: 30px;
+    height: 30px;
   }
   .center-pot-badge {
     grid-column: 2 / 5;
@@ -1419,16 +1463,16 @@ html, body {
     grid-column: 5 / 7;
     grid-row: 1;
     justify-self: end;
-    gap: 3px;
+    gap: 4px;
   }
   .hud-icon-btn,
   .hud-chat-btn,
   .hud-lightning-btn,
   .spin-cue-btn {
-    width: 26px;
-    height: 26px;
+    width: 28px;
+    height: 28px;
     font-size: 13px;
-    padding: 3px;
+    padding: 4px;
   }
   .player-hud.left {
     grid-column: 1 / 4;

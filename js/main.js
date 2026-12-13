@@ -237,11 +237,14 @@ const el = {
   onlineModal: document.getElementById('online-modal'),
   onlineStatusPill: document.getElementById('online-status-pill'),
   onlineErrorBox: document.getElementById('online-error-box'),
+  inputOnlineName: document.getElementById('input-online-name'),
   publicRoomsList: document.getElementById('public-rooms-list'),
   inputHostCode: document.getElementById('input-host-code'),
   inputJoinCode: document.getElementById('input-join-code'),
   hostWaitBox: document.getElementById('host-wait-box'),
   hostWaitText: document.getElementById('host-wait-text'),
+  btnHudFullscreen: document.getElementById('btn-hud-fullscreen'),
+  btnMenuFullscreen: document.getElementById('btn-fullscreen'),
 
   spinModal: document.getElementById('spin-modal'),
   spinPad: document.getElementById('spin-pad'),
@@ -1390,7 +1393,7 @@ function renderPublicRooms(rooms) {
   if (!rooms || rooms.length === 0) {
     const empty = document.createElement('div');
     empty.style.cssText = 'font-size:12px; color:#94a3b8; text-align:center; padding:8px;';
-    empty.textContent = 'Chưa có phòng công khai — bấm "Mở Phòng" rồi gửi Mã hoặc Link mời cho bạn bè vào chơi ngay!';
+    empty.textContent = 'Chưa có phòng nào đang mở — bấm "Mở Phòng" để tự hiện cho đối thủ vào luôn không cần mã!';
     el.publicRoomsList.appendChild(empty);
     return;
   }
@@ -1398,6 +1401,7 @@ function renderPublicRooms(rooms) {
   for (const r of rooms) {
     const code = sanitizeRoomCode(r.code || '');
     const modeTag = r.gameType === '9ball' ? '🟡 9 Bi' : '🎱 8 Bi';
+    const boTag = `BO${r.bestOf || 1}`;
     const full = (r.playerCount || 1) >= 2;
     const isMine = online.roomCode === code;
     const safeHostName = String(r.hostName || 'Chủ phòng').slice(0, 20);
@@ -1409,17 +1413,17 @@ function renderPublicRooms(rooms) {
     leftCol.style.minWidth = '0';
 
     const titleLine = document.createElement('div');
-    titleLine.style.cssText = 'font-size:13px; font-weight:900; color:#fde047;';
-    titleLine.textContent = `[${code}] `;
+    titleLine.style.cssText = 'font-size:13px; font-weight:800; color:#fde047;';
+    titleLine.textContent = `😎 ${safeHostName} `;
 
-    const nameSpan = document.createElement('span');
-    nameSpan.style.color = '#fff';
-    nameSpan.textContent = `😎 ${safeHostName}`;
-    titleLine.appendChild(nameSpan);
+    const codeSpan = document.createElement('span');
+    codeSpan.style.cssText = 'font-size:11.5px; color:#bae6fd; font-weight:700;';
+    codeSpan.textContent = `[${code}]`;
+    titleLine.appendChild(codeSpan);
 
     const subLine = document.createElement('div');
-    subLine.style.cssText = 'font-size:11px; font-weight:700; color:#94a3b8;';
-    subLine.textContent = `${modeTag} • ${r.playerCount || 1}/2 người`;
+    subLine.style.cssText = 'font-size:11px; font-weight:600; color:#cbd5e1;';
+    subLine.textContent = `${modeTag} • ${boTag} • ${r.playerCount || 1}/2 người`;
 
     leftCol.appendChild(titleLine);
     leftCol.appendChild(subLine);
@@ -1427,9 +1431,11 @@ function renderPublicRooms(rooms) {
     const joinBtn = document.createElement('button');
     joinBtn.className = `btn ${full || isMine ? 'btn-ghost' : 'btn-green'}`;
     joinBtn.style.cssText = 'padding:6px 10px; font-size:12px;';
-    if (full && !isMine) joinBtn.disabled = true;
-    joinBtn.textContent = isMine ? 'Đang Chờ' : (full ? 'Đã Đủ' : '🎱 Vào Luôn');
-    joinBtn.addEventListener('click', () => handleJoinRoom(code));
+    if (full || isMine) joinBtn.disabled = true;
+    joinBtn.textContent = isMine ? '✅ Phòng Của Bạn' : (full ? 'Đã Đủ' : '🎱 Vào Luôn');
+    if (!isMine && !full) {
+      joinBtn.addEventListener('click', () => handleJoinRoom(code));
+    }
 
     row.appendChild(leftCol);
     row.appendChild(joinBtn);
@@ -1437,14 +1443,27 @@ function renderPublicRooms(rooms) {
   }
 }
 
+function getEffectiveOnlineName() {
+  const raw = el.inputOnlineName?.value?.trim() || el.inputPlayerName?.value?.trim() || prefs.playerName || '';
+  const clean = raw.slice(0, 16) || 'Cơ Thủ';
+  prefs.playerName = clean;
+  if (el.inputPlayerName) el.inputPlayerName.value = clean;
+  if (el.inputOnlineName) el.inputOnlineName.value = clean;
+  savePrefs(prefs);
+  return clean;
+}
+
 async function openOnlineModal() {
   el.onlineModal.classList.remove('hidden');
   hideOnlineError();
+  if (el.inputOnlineName) {
+    el.inputOnlineName.value = prefs.playerName;
+  }
   if (!el.inputHostCode.value) {
     el.inputHostCode.value = generateRandomRoomCode();
   }
   if (online.isReady()) {
-    el.onlineStatusPill.textContent = '🟢 Sẵn Sàng Chơi Online! Mở phòng hoặc nhập Mã phòng để đấu 2 người.';
+    el.onlineStatusPill.textContent = '🟢 Sẵn Sàng Chơi Online! Đặt tên rồi Mở Phòng hoặc bấm "Vào Luôn".';
     online.subscribePublicRooms(renderPublicRooms);
     online.refreshPublicRooms(renderPublicRooms).catch(() => {});
   } else {
@@ -1455,13 +1474,14 @@ async function openOnlineModal() {
 async function handleCreateRoom() {
   hideOnlineError();
   try {
+    const activeName = getEffectiveOnlineName();
     const code = sanitizeRoomCode(el.inputHostCode.value || generateRandomRoomCode());
     el.inputHostCode.value = code;
     el.inputJoinCode.value = code;
     el.onlineStatusPill.textContent = `⏳ Đang mở phòng [${code}]...`;
     const res = await online.createRoom({
       roomCode: code,
-      playerName: prefs.playerName,
+      playerName: activeName,
       playerAvatar: AVATAR_LIST[prefs.avatarIdx].id,
       cueSkinId: prefs.cueSkinId,
       gameType: prefs.gameType,
@@ -1474,8 +1494,9 @@ async function handleCreateRoom() {
     const transport = typeof res === 'object' ? res.transport : 'firebase';
     el.hostWaitBox.classList.remove('hidden');
     el.onlineStatusPill.textContent = transport === 'peerjs'
-      ? `🟢 Đã mở phòng Online P2P [${code}]! Gửi Mã phòng hoặc Copy Link Mời cho bạn để vào bàn ngay.`
-      : `🟢 Đã mở phòng [${code}] trên Firebase! Bạn bè có thể bấm "Vào Luôn" hoặc dùng Mã/Link.`;
+      ? `🟢 Đã mở phòng P2P [${code}] (${activeName})! Đã hiện ở Phòng Đang Mở cho bạn bè bấm Vào Luôn.`
+      : `🟢 Đã mở phòng [${code}] (${activeName})! Bạn bè có thể bấm "Vào Luôn" ngay lập tức.`;
+    online.refreshPublicRooms(renderPublicRooms).catch(() => {});
   } catch (err) {
     el.onlineStatusPill.textContent = '⚠️ Không tạo được phòng.';
     showOnlineError(err?.message || 'Lỗi tạo phòng');
@@ -1485,12 +1506,13 @@ async function handleCreateRoom() {
 async function handleJoinRoom(customCode = null) {
   hideOnlineError();
   try {
+    const activeName = getEffectiveOnlineName();
     const code = sanitizeRoomCode(customCode || el.inputJoinCode.value || el.inputHostCode.value);
     el.inputJoinCode.value = code;
-    el.onlineStatusPill.textContent = `⏳ Đang kết nối vào phòng [${code}]...`;
+    el.onlineStatusPill.textContent = `⏳ [${activeName}] đang vào phòng [${code}]...`;
     await online.joinRoom({
       roomCode: code,
-      playerName: prefs.playerName,
+      playerName: activeName,
       playerAvatar: AVATAR_LIST[prefs.avatarIdx].id,
       cueSkinId: prefs.cueSkinId,
     });
@@ -1715,12 +1737,16 @@ function syncLobbyPrefsUI() {
   el.btnToggle3Foul.classList.toggle('active', prefs.threeFoulEnabled);
 
   const sndIcon = prefs.muted ? '🔇' : '🔊';
-  el.btnHudSound.textContent = sndIcon;
+  el.btnHudSound.textContent = `${sndIcon} Âm Thanh: ${prefs.muted ? 'Tắt' : 'Bật'}`;
+  el.btnHudSound.classList.toggle('active', !prefs.muted);
   if (el.btnLobbySound) el.btnLobbySound.textContent = sndIcon;
   el.arenaStage.classList.toggle('power-right', prefs.powerSide === 'right');
   el.btnSwapPower.textContent = `Thanh Lực: ${prefs.powerSide === 'right' ? 'Phải' : 'Trái'}`;
   el.btnToggleGuide.textContent = `Tia Ngắm: ${prefs.showGuidelines ? 'Bật' : 'Tắt'}`;
   el.btnToggleGuide.classList.toggle('active', prefs.showGuidelines);
+  if (el.inputOnlineName && document.activeElement !== el.inputOnlineName) {
+    el.inputOnlineName.value = prefs.playerName;
+  }
 }
 
 function populateQuickChat() {
@@ -1768,9 +1794,19 @@ function bindEvents() {
     });
   }
 
-  el.inputPlayerName.addEventListener('input', () => {
-    prefs.playerName = el.inputPlayerName.value.trim() || 'Cơ Thủ';
+  const syncPlayerName = (rawValue, source) => {
+    const cleaned = String(rawValue || '').trim().slice(0, 16) || 'Cơ Thủ';
+    prefs.playerName = cleaned;
+    if (source !== 'lobby' && el.inputPlayerName) el.inputPlayerName.value = rawValue;
+    if (source !== 'online' && el.inputOnlineName) el.inputOnlineName.value = rawValue;
     savePrefs(prefs);
+  };
+
+  el.inputPlayerName.addEventListener('input', () => {
+    syncPlayerName(el.inputPlayerName.value, 'lobby');
+  });
+  el.inputOnlineName?.addEventListener('input', () => {
+    syncPlayerName(el.inputOnlineName.value, 'online');
   });
 
   document.querySelectorAll('[data-gametype]').forEach((btn) => {
@@ -1894,7 +1930,11 @@ function bindEvents() {
     broadcastOnlineAim();
   });
 
-  el.btnQuickChat.addEventListener('click', () => el.chatModal.classList.remove('hidden'));
+  el.btnQuickChat.addEventListener('click', () => {
+    el.menuModal.classList.add('hidden');
+    el.chatModal.classList.remove('hidden');
+    audio.playUiClick();
+  });
   document.getElementById('btn-close-chat').addEventListener('click', () => el.chatModal.classList.add('hidden'));
 
   // Cute Cue Gallery & Secret 'bopbop' Password Unlock
@@ -1909,6 +1949,7 @@ function bindEvents() {
     openCueModal();
   });
   el.btnCueIngame?.addEventListener('click', () => {
+    el.menuModal.classList.add('hidden');
     audio.init();
     audio.playUiClick();
     openCueModal();
@@ -1948,7 +1989,7 @@ function bindEvents() {
     syncLobbyPrefsUI();
   });
 
-  document.getElementById('btn-fullscreen').addEventListener('click', () => {
+  const toggleFullscreen = () => {
     const doc = document.documentElement;
     if (!document.fullscreenElement) {
       if (doc.requestFullscreen) doc.requestFullscreen().catch(() => {});
@@ -1956,7 +1997,22 @@ function bindEvents() {
     } else if (document.exitFullscreen) {
       document.exitFullscreen().catch(() => {});
     }
-  });
+    setTimeout(resizeRenderer, 90);
+  };
+
+  const syncFullscreenUI = () => {
+    const isFs = Boolean(document.fullscreenElement);
+    el.btnHudFullscreen?.classList.toggle('active', isFs);
+    if (el.btnMenuFullscreen) {
+      el.btnMenuFullscreen.classList.toggle('active', isFs);
+      el.btnMenuFullscreen.textContent = isFs ? '⛶ Thoát Toàn Màn Hình' : '⛶ Toàn Màn Hình';
+    }
+    setTimeout(resizeRenderer, 80);
+  };
+
+  document.addEventListener('fullscreenchange', syncFullscreenUI);
+  el.btnHudFullscreen?.addEventListener('click', toggleFullscreen);
+  el.btnMenuFullscreen?.addEventListener('click', toggleFullscreen);
 
   el.btnRerack.addEventListener('click', () => {
     el.menuModal.classList.add('hidden');
@@ -2090,8 +2146,6 @@ function initStaticGraphics() {
   if (lobbyCoin) lobbyCoin.innerHTML = GOLD_COINS_SVG;
   const hudCoin = document.getElementById('hud-coin-icon');
   if (hudCoin) hudCoin.innerHTML = GOLD_COINS_SVG;
-  if (el.btnQuickChat) el.btnQuickChat.innerHTML = CHAT_ICON_SVG;
-  if (el.btnCueIngame) el.btnCueIngame.innerHTML = LIGHTNING_ICON_SVG;
   if (el.p1Badge) el.p1Badge.innerHTML = starBadgeSvg('gold', '4');
   if (el.p2Badge) el.p2Badge.innerHTML = starBadgeSvg('gold', '17');
 }

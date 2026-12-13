@@ -193,11 +193,16 @@
         <div class="chat-bubble hidden" id="p2-chat-bubble"></div>
       </div>
 
-      <!-- Top-Right Quick Controls (Yellow Chat + Sound + Big 3D Spin Cue + Red Lightning Cue Gallery) -->
+      <!-- Top-Right Quick Controls (Fullscreen Toggle + Big 3D Spin Cue) -->
       <div class="hud-right-tools">
-        <button id="btn-quick-chat" class="hud-chat-btn" title="Nhắn Nhanh"></button>
-        <button id="btn-hud-sound" class="hud-icon-btn" title="Bật/Tắt Âm Thanh">🔊</button>
-        <button id="btn-cue-ingame" class="hud-lightning-btn" title="Đổi Cơ &amp; Xem Chỉ Số"></button>
+        <button id="btn-hud-fullscreen" class="hud-icon-btn hud-fullscreen-btn" title="Toàn Màn Hình">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="15 3 21 3 21 9" />
+            <polyline points="9 21 3 21 3 15" />
+            <line x1="21" y1="3" x2="14" y2="10" />
+            <line x1="3" y1="21" x2="10" y2="14" />
+          </svg>
+        </button>
         <button id="btn-spin-picker" class="spin-cue-btn" title="Chỉnh Ép-Phê (Xoáy Bi)">
           <span class="spin-cue-dot" id="hud-spin-dot"></span>
         </button>
@@ -311,17 +316,24 @@
       <div id="online-error-box" class="inline-error hidden"></div>
 
       <div class="online-box">
-        <div style="display:flex; align-items:center; justify-content:space-between;">
-          <span style="font-size:12px; font-weight:900; color:#6ee7b7;">📡 Danh Sách Phòng Đang Mở</span>
-          <button id="btn-refresh-rooms" class="btn btn-ghost" style="padding:4px 9px; font-size:11px;">🔄 Làm Mới</button>
-        </div>
-        <div id="public-rooms-list" class="rooms-list">
-          <div style="font-size:12px; color:#94a3b8; text-align:center; padding:8px;">Chưa có phòng công khai — bấm "Mở Phòng" rồi gửi Mã hoặc Link mời cho bạn bè vào chơi ngay!</div>
+        <span style="font-size:12px; font-weight:800; color:#bae6fd;">👤 Tên Hiển Thị Của Bạn</span>
+        <div class="input-row">
+          <input id="input-online-name" class="room-input" type="text" maxlength="16" placeholder="Nhập tên của bạn (VD: Huân, Uyên...)" style="text-transform:none;" />
         </div>
       </div>
 
       <div class="online-box">
-        <span style="font-size:12px; font-weight:900; color:#fde047;">✨ Tạo Phòng Mới (Chủ Phòng)</span>
+        <div style="display:flex; align-items:center; justify-content:space-between;">
+          <span style="font-size:12px; font-weight:800; color:#6ee7b7;">📡 Phòng Đang Mở — Bấm Vào Luôn</span>
+          <button id="btn-refresh-rooms" class="btn btn-ghost" style="padding:4px 9px; font-size:11px;">🔄 Làm Mới</button>
+        </div>
+        <div id="public-rooms-list" class="rooms-list">
+          <div style="font-size:12px; color:#94a3b8; text-align:center; padding:8px;">Chưa có phòng nào đang mở — bấm "Mở Phòng" để tự hiện cho đối thủ vào luôn không cần mã!</div>
+        </div>
+      </div>
+
+      <div class="online-box">
+        <span style="font-size:12px; font-weight:800; color:#fde047;">✨ Tạo Phòng Mới (Tự Hiện Cho Đối Thủ)</span>
         <div class="input-row">
           <input id="input-host-code" class="room-input" type="text" maxlength="14" placeholder="VD: BIDA-888" />
           <button id="btn-random-code" class="btn btn-ghost" style="padding:8px 10px;" title="Tạo mã ngẫu nhiên">🎲</button>
@@ -338,7 +350,7 @@
       </div>
 
       <div class="online-box">
-        <span style="font-size:12px; font-weight:900; color:#7dd3fc;">🚪 Vào Phòng Bằng Mã</span>
+        <span style="font-size:12px; font-weight:800; color:#7dd3fc;">🚪 Vào Bằng Mã Phòng (Tùy Chọn)</span>
         <div class="input-row">
           <input id="input-join-code" class="room-input" type="text" maxlength="14" placeholder="Nhập mã phòng..." />
           <button id="btn-join-room" class="btn btn-blue">Vào Ngay</button>
@@ -389,6 +401,15 @@
         <button class="close-btn" id="btn-close-menu">✕</button>
       </div>
       <div id="online-connection-banner" class="hidden online-box" style="font-size:12px; font-weight:700; color:#6ee7b7;"></div>
+
+      <div class="opt-box">
+        <span class="opt-label">Tiện Ích Trận Đấu</span>
+        <div class="pill-row">
+          <button id="btn-quick-chat" class="mini-pill">💬 Nhắn Nhanh</button>
+          <button id="btn-hud-sound" class="mini-pill">🔊 Âm Thanh: Bật</button>
+          <button id="btn-cue-ingame" class="mini-pill">⚡ Đổi Cơ Nhanh</button>
+        </div>
+      </div>
 
       <div class="opt-box">
         <span class="opt-label">Tiện Ích Giao Diện</span>

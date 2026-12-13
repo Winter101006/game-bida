@@ -20,19 +20,19 @@ import {
 import { getBall, isValidCueBallPosition } from './physics.js';
 import { getLowestBallId } from './rules.js';
 
-export const RACK_AREA_W = 86;
-export const SCENE_PAD_L = 16;
-export const SCENE_PAD_T = 10;
-export const SCENE_PAD_B = 10;
+export const RACK_AREA_W = 58;
+export const SCENE_PAD_L = 6;
+export const SCENE_PAD_T = 4;
+export const SCENE_PAD_B = 4;
 export const TABLE_ORIGIN_X = SCENE_PAD_L + RAIL_THICK;
 export const TABLE_ORIGIN_Y = SCENE_PAD_T + RAIL_THICK;
 export const SCENE_W = SCENE_PAD_L + RAIL_THICK * 2 + TABLE_W + RACK_AREA_W;
 export const SCENE_H = SCENE_PAD_T + RAIL_THICK * 2 + TABLE_H + SCENE_PAD_B;
 
-const CHUTE_X = TABLE_ORIGIN_X + TABLE_W + RAIL_THICK + 44;
+const CHUTE_X = TABLE_ORIGIN_X + TABLE_W + RAIL_THICK + 34;
 const CHUTE_TOP_Y = TABLE_ORIGIN_Y + 95;
 const CHUTE_BOT_Y = TABLE_ORIGIN_Y + TABLE_H - 18;
-const CHUTE_BALL_R = 12.2;
+const CHUTE_BALL_R = 11.4;
 
 export class PoolRenderer {
   constructor(canvas) {
@@ -364,10 +364,33 @@ export class PoolRenderer {
       ox + TABLE_W * 0.5, oy + TABLE_H * 0.5, TABLE_W * 0.66
     );
     feltGrad.addColorStop(0, theme.feltCenter);
-    feltGrad.addColorStop(0.56, theme.feltMid);
+    feltGrad.addColorStop(0.52, theme.feltMid);
     feltGrad.addColorStop(1, theme.feltEdge);
     ctx.fillStyle = feltGrad;
     ctx.fillRect(ox - 24, oy - 24, TABLE_W + 48, TABLE_H + 48);
+
+    // Bright overhead billiard lamp illumination across center cloth
+    ctx.save();
+    ctx.translate(ox + TABLE_W * 0.5, oy + TABLE_H * 0.49);
+    ctx.scale(1.42, 0.84);
+    const lampGlow = ctx.createRadialGradient(0, 0, 12, 0, 0, TABLE_H * 0.66);
+    lampGlow.addColorStop(0, 'rgba(255, 255, 240, 0.28)');
+    lampGlow.addColorStop(0.36, 'rgba(255, 255, 240, 0.15)');
+    lampGlow.addColorStop(0.70, 'rgba(255, 255, 240, 0.04)');
+    lampGlow.addColorStop(1, 'rgba(255, 255, 240, 0)');
+    ctx.fillStyle = lampGlow;
+    ctx.beginPath();
+    ctx.arc(0, 0, TABLE_H * 0.66, 0, Math.PI * 2);
+    ctx.fill();
+
+    const lampCore = ctx.createRadialGradient(0, 0, 4, 0, 0, TABLE_H * 0.34);
+    lampCore.addColorStop(0, 'rgba(255, 255, 255, 0.14)');
+    lampCore.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    ctx.fillStyle = lampCore;
+    ctx.beginPath();
+    ctx.arc(0, 0, TABLE_H * 0.34, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
 
     // Fine baize micro-weave
     ctx.fillStyle = 'rgba(255, 255, 255, 0.022)';
@@ -1271,10 +1294,11 @@ export class PoolRenderer {
     const gx = ox + preview.ghostX;
     const gy = oy + preview.ghostY;
     const isBopBop = cueSkinId === 'bopbopSupreme';
+    const mobileBoost = Math.max(1.0, Math.min(2.15, 0.94 / Math.max(0.35, this.scale)));
 
     const strokeGlassLine = (drawPath, width, color) => {
-      ctx.strokeStyle = isBopBop ? 'rgba(88, 28, 135, 0.72)' : 'rgba(0, 0, 0, 0.65)';
-      ctx.lineWidth = width + 2.2;
+      ctx.strokeStyle = isBopBop ? 'rgba(59, 7, 100, 0.84)' : 'rgba(0, 0, 0, 0.82)';
+      ctx.lineWidth = width + 2.8 * mobileBoost;
       drawPath();
       ctx.stroke();
       ctx.strokeStyle = color;
@@ -1283,7 +1307,7 @@ export class PoolRenderer {
       ctx.stroke();
     };
 
-    const coreColor = isBopBop ? `hsl(${(nowMs * 0.08) % 360}, 95%, 86%)` : 'rgba(255, 255, 255, 0.96)';
+    const coreColor = isBopBop ? `hsl(${(nowMs * 0.08) % 360}, 95%, 86%)` : 'rgba(255, 255, 255, 0.98)';
 
     ctx.save();
     ctx.lineCap = 'round';
@@ -1291,10 +1315,10 @@ export class PoolRenderer {
     if (preview.hitBallId !== null && !preview.legal) {
       strokeGlassLine(() => {
         ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(gx, gy);
-      }, 2.1, 'rgba(255, 255, 255, 0.85)');
+      }, 2.6 * mobileBoost, 'rgba(255, 255, 255, 0.9)');
 
       ctx.strokeStyle = '#ef4444';
-      ctx.lineWidth = 3;
+      ctx.lineWidth = 3.5 * mobileBoost;
       ctx.beginPath(); ctx.arc(gx, gy, BALL_R, 0, Math.PI * 2); ctx.stroke();
 
       const xr = BALL_R * 0.52;
@@ -1308,36 +1332,36 @@ export class PoolRenderer {
 
     strokeGlassLine(() => {
       ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(gx, gy);
-    }, 2.2, coreColor);
+    }, 2.8 * mobileBoost, coreColor);
 
     strokeGlassLine(() => {
       ctx.beginPath(); ctx.arc(gx, gy, BALL_R, 0, Math.PI * 2);
-    }, 2.2, coreColor);
+    }, 2.8 * mobileBoost, coreColor);
 
     ctx.fillStyle = coreColor;
-    ctx.beginPath(); ctx.arc(gx, gy, 2.5, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(gx, gy, 3.0 * Math.min(1.5, mobileBoost), 0, Math.PI * 2); ctx.fill();
 
     if (preview.hitBallId !== null && preview.targetEnd) {
       strokeGlassLine(() => {
         ctx.beginPath();
         ctx.moveTo(ox + preview.hitBallX, oy + preview.hitBallY);
         ctx.lineTo(ox + preview.targetEnd.x, oy + preview.targetEnd.y);
-      }, 2.4, coreColor);
+      }, 3.2 * mobileBoost, coreColor);
 
       if (preview.cueDeflectEnd) {
         strokeGlassLine(() => {
           ctx.beginPath();
           ctx.moveTo(gx, gy);
           ctx.lineTo(ox + preview.cueDeflectEnd.x, oy + preview.cueDeflectEnd.y);
-        }, 1.9, 'rgba(255, 255, 255, 0.82)');
+        }, 2.4 * mobileBoost, 'rgba(255, 255, 255, 0.92)');
       }
     } else if (preview.railReflectEnd) {
-      ctx.setLineDash([6, 5]);
+      ctx.setLineDash([8 * mobileBoost, 6 * mobileBoost]);
       strokeGlassLine(() => {
         ctx.beginPath();
         ctx.moveTo(gx, gy);
         ctx.lineTo(ox + preview.railReflectEnd.x, oy + preview.railReflectEnd.y);
-      }, 1.9, coreColor);
+      }, 2.4 * mobileBoost, coreColor);
     }
     ctx.restore();
   }

@@ -12,6 +12,7 @@ const FIREBASE_CONFIG = {
 };
 
 const ROOT_PUBLIC_ROOMS = 'rooms/BIDA_DIRECTORY/players';
+const FALLBACK_PUBLIC_ROOMS = 'publicRooms';
 const ROOT_ROOMS = 'rooms';
 
 function fbMatchRoomPath(code) {
@@ -148,6 +149,8 @@ export class OnlineManager {
 
     // Firebase refs
     this.publicRoomsRef = null;
+    this.fallbackPublicRoomsRef = null;
+    this.publishedRoomPath = null;
     this.roomRef = null;
     this.myPlayerRef = null;
     this.listeners = [];
@@ -209,16 +212,88 @@ export class OnlineManager {
     return Date.now();
   }
 
-  _filterPublicRooms(raw) {
+  async _publishPublicRoom(code, info, transport) {
+    if (!this.isFirebaseReady()) return false;
+    const payload = {
+      app: 'bida',
+      code,
+      transport: transport || this.transport || 'firebase',
+      hostId: this.myId,
+      hostName: info.playerName || 'Cơ Thủ',
+      hostAvatar: info.playerAvatar || 'pro_shades',
+      gameType: info.gameType || '8ball',
+      callPocketMode: info.callPocketMode || '8only',
+      bestOf: info.bestOf || 1,
+      playerCount: 1,
+      createdClientAt: Date.now(),
+      updatedAt: this._fbTimestamp(),
+    };
+
+    const candidatePaths = [`${ROOT_PUBLIC_ROOMS}/${code}`, `${FALLBACK_PUBLIC_ROOMS}/BIDA_${code}`];
+    for (const path of candidatePaths) {
+      try {
+        const pubRef = this.db.ref(path);
+        await pubRef.set(payload);
+        try { pubRef.onDisconnect().remove(); } catch {}
+        this.publishedRoomPath = path;
+        return true;
+      } catch {}
+    }
+    return false;
+  }
+
+  _updatePublicRoomPlayerCount(count, codeOverride = null) {
+    if (!this.db) return;
+    const patch = { playerCount: count, updatedAt: this._fbTimestamp() };
+    if (this.publishedRoomPath) {
+      this.db.ref(this.publishedRoomPath).update(patch).catch(() => {});
+      return;
+    }
+    const code = codeOverride || this.roomCode;
+    if (!code) return;
+    this.db.ref(`${ROOT_PUBLIC_ROOMS}/${code}`).update(patch).catch(() => {});
+  }
+
+  async _unpublishPublicRoom() {
+    const path = this.publishedRoomPath;
+    this.publishedRoomPath = null;
+    if (!path || !this.db) return;
+    try {
+      const pubRef = this.db.ref(path);
+      pubRef.onDisconnect().cancel().catch(() => {});
+      await pubRef.remove();
+    } catch {}
+  }
+
+  _filterPublicRooms(dirRaw, fallbackRaw = null) {
     const now = Date.now();
-    return Object.entries(raw || {})
-      .map(([code, data]) => ({ code, ...(data || {}) }))
-      .filter((r) => {
-        if (!r || !r.code) return false;
-        const ts = typeof r.updatedAt === 'number' ? r.updatedAt : (r.createdClientAt || now);
-        return now - ts < 3600000;
-      })
-      .sort((a, b) => (b.updatedAt || b.createdClientAt || 0) - (a.updatedAt || a.createdClientAt || 0));
+    const byCode = new Map();
+
+    const addEntries = (raw, requireAppTag) => {
+      for (const [key, data] of Object.entries(raw || {})) {
+        if (!data || typeof data !== 'object') continue;
+        if (requireAppTag && data.app !== 'bida') continue;
+        const cleanCode = sanitizeRoomCode(data.code || key.replace(/^BIDA_/, ''));
+        if (!cleanCode) continue;
+        const ts = typeof data.updatedAt === 'number' ? data.updatedAt : (data.createdClientAt || now);
+        if (now - ts >= 1200000) continue;
+        const prev = byCode.get(cleanCode);
+        const prevTs = prev ? (prev.updatedAt || prev.createdClientAt || 0) : -1;
+        if (!prev || ts >= prevTs) {
+          byCode.set(cleanCode, { ...data, code: cleanCode });
+        }
+      }
+    };
+
+    addEntries(dirRaw, false);
+    addEntries(fallbackRaw, true);
+
+    return Array.from(byCode.values()).sort((a, b) => {
+      const aOpen = (a.playerCount || 1) < 2 ? 0 : 1;
+      const bOpen = (b.playerCount || 1) < 2 ? 0 : 1;
+      if (aOpen !== bOpen) return aOpen - bOpen;
+      return (b.updatedAt || b.createdClientAt || 0) - (a.updatedAt || a.createdClientAt || 0);
+    });
   }
 
   subscribePublicRooms(onRoomsUpdate) {
@@ -226,16 +301,36 @@ export class OnlineManager {
       onRoomsUpdate([]);
       return;
     }
-    if (this.publicRoomsRef) {
-      this.publicRoomsRef.off();
-    }
+    if (this.publicRoomsRef) this.publicRoomsRef.off();
+    if (this.fallbackPublicRoomsRef) this.fallbackPublicRoomsRef.off();
+
+    let dirVal = null;
+    let fbVal = null;
+    const emit = () => onRoomsUpdate(this._filterPublicRooms(dirVal, fbVal));
+
     this.publicRoomsRef = this.db.ref(ROOT_PUBLIC_ROOMS);
     this.publicRoomsRef.on(
       'value',
-      (snap) => onRoomsUpdate(this._filterPublicRooms(snap.val())),
+      (snap) => {
+        dirVal = snap.val();
+        emit();
+      },
       () => {
-        // Silently degrade if RTDB rules reject directory read; PeerJS P2P still works cleanly
-        onRoomsUpdate([]);
+        dirVal = null;
+        emit();
+      }
+    );
+
+    this.fallbackPublicRoomsRef = this.db.ref(FALLBACK_PUBLIC_ROOMS);
+    this.fallbackPublicRoomsRef.on(
+      'value',
+      (snap) => {
+        fbVal = snap.val();
+        emit();
+      },
+      () => {
+        fbVal = null;
+        emit();
       }
     );
   }
@@ -245,15 +340,13 @@ export class OnlineManager {
       if (onRoomsUpdate) onRoomsUpdate([]);
       return [];
     }
-    try {
-      const snap = await this.db.ref(ROOT_PUBLIC_ROOMS).once('value');
-      const list = this._filterPublicRooms(snap.val());
-      if (onRoomsUpdate) onRoomsUpdate(list);
-      return list;
-    } catch {
-      if (onRoomsUpdate) onRoomsUpdate([]);
-      return [];
-    }
+    const [dirSnap, fbSnap] = await Promise.all([
+      this.db.ref(ROOT_PUBLIC_ROOMS).once('value').catch(() => null),
+      this.db.ref(FALLBACK_PUBLIC_ROOMS).once('value').catch(() => null),
+    ]);
+    const list = this._filterPublicRooms(dirSnap ? dirSnap.val() : null, fbSnap ? fbSnap.val() : null);
+    if (onRoomsUpdate) onRoomsUpdate(list);
+    return list;
   }
 
   _detachRoomListeners() {
@@ -353,23 +446,8 @@ export class OnlineManager {
         // Verify minigames subpath write succeeds before committing Host to Firebase transport
         await roomRef.child('minigames/init').set({ ok: true, matchGen: this.matchGen, ts: this._fbTimestamp() });
 
-        // Non-fatal public directory registration (never breaks match creation if directory rule differs)
-        try {
-          const pubRef = this.db.ref(`${ROOT_PUBLIC_ROOMS}/${code}`);
-          await pubRef.set({
-            code,
-            hostId: this.myId,
-            hostName: opts.playerName,
-            hostAvatar: opts.playerAvatar,
-            gameType: opts.gameType,
-            callPocketMode: opts.callPocketMode,
-            bestOf: opts.bestOf,
-            playerCount: 1,
-            createdClientAt: Date.now(),
-            updatedAt: this._fbTimestamp(),
-          });
-          pubRef.onDisconnect().remove();
-        } catch {}
+        // Publish room to directory (never breaks match creation if directory rule differs)
+        await this._publishPublicRoom(code, opts, 'firebase');
 
         this.transport = 'firebase';
         this.roomCode = code;
@@ -384,9 +462,11 @@ export class OnlineManager {
         this._startHostWaitCountdown();
         this._startHeartbeat();
         return { code, transport: 'firebase' };
-      } catch {
+      } catch (err) {
+        console.warn('[BidaOnline] Firebase createRoom fallback to PeerJS:', err?.message || err);
         // Firebase rules denied write -> clean up any partial nodes so Guest never split-brains!
         this._detachRoomListeners();
+        await this._unpublishPublicRoom();
         try { myPlayerRef?.onDisconnect().cancel(); } catch {}
         try { await myPlayerRef?.remove(); } catch {}
         try { await roomRef?.child('meta').remove(); } catch {}
@@ -464,6 +544,14 @@ export class OnlineManager {
         });
 
         this._startHostWaitCountdown();
+        this._startHeartbeat();
+        this._publishPublicRoom(code, {
+          playerName,
+          playerAvatar,
+          gameType,
+          callPocketMode,
+          bestOf,
+        }, 'peerjs').catch(() => {});
         resolve({ code, transport: 'peerjs' });
       });
 
@@ -517,10 +605,7 @@ export class OnlineManager {
             });
             myPlayerRef.onDisconnect().remove();
 
-            this.db.ref(`${ROOT_PUBLIC_ROOMS}/${code}`).update({
-              playerCount: 2,
-              updatedAt: this._fbTimestamp(),
-            }).catch(() => {});
+            this._updatePublicRoomPlayerCount(2, code);
 
             this.transport = 'firebase';
             this.roomCode = code;
@@ -654,6 +739,7 @@ export class OnlineManager {
       if (msg.t === 'hello' && this.isHost && !this.isConnected) {
         this.opponent = { ...msg.player, seat: 1 };
         this.isConnected = true;
+        this._updatePublicRoomPlayerCount(2);
         if (this.hostWaitTimer) {
           clearInterval(this.hostWaitTimer);
           this.hostWaitTimer = null;
@@ -684,6 +770,7 @@ export class OnlineManager {
     conn.on('close', () => {
       if (this.isConnected) {
         this.isConnected = false;
+        if (this.isHost) this._updatePublicRoomPlayerCount(1);
         if (this.cb.onOpponentLeft) this.cb.onOpponentLeft();
       }
     });
@@ -768,6 +855,9 @@ export class OnlineManager {
   _startHeartbeat() {
     if (this.heartbeatTimer) clearInterval(this.heartbeatTimer);
     this.heartbeatTimer = setInterval(() => {
+      if (this.isHost && !this.isConnected && this.publishedRoomPath && this.db) {
+        this.db.ref(this.publishedRoomPath).update({ updatedAt: this._fbTimestamp() }).catch(() => {});
+      }
       if (this.transport === 'peerjs') {
         if (this.conn?.open) {
           try { this.conn.send({ t: 'ping', ts: Date.now() }); } catch {}
@@ -795,6 +885,7 @@ export class OnlineManager {
       this.isConnected = Boolean(other);
 
       if (this.isConnected && !wasConnected) {
+        if (this.isHost) this._updatePublicRoomPlayerCount(2);
         if (this.hostWaitTimer) {
           clearInterval(this.hostWaitTimer);
           this.hostWaitTimer = null;
@@ -808,12 +899,7 @@ export class OnlineManager {
           });
         }
       } else if (!this.isConnected && wasConnected) {
-        if (this.roomCode) {
-          this.db.ref(`${ROOT_PUBLIC_ROOMS}/${this.roomCode}`).update({
-            playerCount: 1,
-            updatedAt: this._fbTimestamp(),
-          }).catch(() => {});
-        }
+        if (this.isHost) this._updatePublicRoomPlayerCount(1);
         if (this.cb.onOpponentLeft) this.cb.onOpponentLeft();
       }
     });
@@ -1045,14 +1131,10 @@ export class OnlineManager {
       } catch {}
       this.myPlayerRef = null;
     }
-    if (this.isHost && this.roomCode && this.db && this.transport === 'firebase') {
+    await this._unpublishPublicRoom();
+    if (this.isHost && !this.isConnected && this.roomRef && this.transport === 'firebase') {
       try {
-        const pubRef = this.db.ref(`${ROOT_PUBLIC_ROOMS}/${this.roomCode}`);
-        pubRef.onDisconnect().cancel();
-        await pubRef.remove();
-        if (!this.isConnected && this.roomRef) {
-          await this.roomRef.remove();
-        }
+        await this.roomRef.remove();
       } catch {}
     }
     this.roomRef = null;
