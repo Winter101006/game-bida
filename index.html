@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#0d1b36" />
+  <title>8 Ball Pool Pro — Bida 8 Bi &amp; 9 Bi Online</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css" />
+  <!-- Firebase v9 compat CDN (Realtime Database) & PeerJS WebRTC P2P -->
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+</head>
+<body>
+
+  <!-- ============================================================
+       1. LOBBY SCREEN (8 BALL POOL ARCADE HALL)
+       ============================================================ -->
+  <section id="lobby-screen" class="screen">
+    <div class="lobby-shell">
+      <div class="lobby-header">
+        <div class="brand-wrap">
+          <div class="brand-logo" id="lobby-brand-ball"></div>
+          <div class="brand-title">
+            <h1>8 BALL POOL <span class="pro-tag">PRO</span></h1>
+            <p>Bida 8 Bi &amp; 9 Bi • Vật Lý 960Hz • Kho Cơ Cute &amp; Chỉ Số Thật</p>
+          </div>
+        </div>
+        <div class="player-profile-bar">
+          <button id="btn-avatar-cycle" class="avatar-cycle-btn" title="Bấm để đổi Nhân Vật"></button>
+          <input id="input-player-name" class="name-input" type="text" maxlength="16" placeholder="Tên cơ thủ" value="Cơ Thủ" />
+          <div class="coin-pill" title="Xu tích lũy khi thắng trận">
+            <span class="coin-svg-sm" id="lobby-coin-icon"></span>
+            <span id="lobby-coins-text">500</span>
+          </div>
+          <button id="btn-lobby-sound" class="hud-icon-btn sm-btn" title="Bật/Tắt Âm Thanh">🔊</button>
+        </div>
+      </div>
+
+      <!-- Choose 8-Ball or 9-Ball with glossy Ball Emblems -->
+      <div class="gametype-tabs" role="tablist">
+        <button class="tab-btn active" data-gametype="8ball" id="tab-8ball">
+          <span class="tab-ball-icon" id="tab-8ball-icon"></span>
+          <span>BIDA 8 BI (8-BALL)</span>
+        </button>
+        <button class="tab-btn" data-gametype="9ball" id="tab-9ball">
+          <span class="tab-ball-icon" id="tab-9ball-icon"></span>
+          <span>BIDA 9 BI (9-BALL)</span>
+        </button>
+      </div>
+
+      <!-- 4 Glossy 3D Arcade Mode Cards -->
+      <div class="modes-grid">
+        <button id="btn-play-online" class="mode-card card-online">
+          <span class="mode-badge-tag">REALTIME</span>
+          <span class="mode-icon">🌐</span>
+          <span class="mode-name">2 Người Online</span>
+          <span class="mode-desc">Tạo phòng &amp; gửi link mời bạn đấu trực tuyến</span>
+        </button>
+        <button id="btn-play-local" class="mode-card card-local">
+          <span class="mode-badge-tag">OFFLINE</span>
+          <span class="mode-icon">👥</span>
+          <span class="mode-name">2 Người Chung Máy</span>
+          <span class="mode-desc">Đấu đối kháng 2 người ngay trên 1 điện thoại</span>
+        </button>
+        <button id="btn-play-bot" class="mode-card card-bot">
+          <span class="mode-badge-tag">SOLO AI</span>
+          <span class="mode-icon">🤖</span>
+          <span class="mode-name">Đấu Với Bot AI</span>
+          <span class="mode-desc">3 cấp độ Dễ / Vừa / Cao Thủ dọn bàn thông minh</span>
+        </button>
+        <button id="btn-play-practice" class="mode-card card-practice">
+          <span class="mode-badge-tag">TỰ DO</span>
+          <span class="mode-icon">🎯</span>
+          <span class="mode-name">Tự Luyện Tập</span>
+          <span class="mode-desc">Tập Trô, Cu-lê, Phá bi không giới hạn giờ</span>
+        </button>
+      </div>
+
+      <!-- Match Rules & Cute Cue / Felt Customization -->
+      <div class="lobby-options-grid">
+        <div class="opt-box">
+          <span class="opt-label">Thể Thức Thắng</span>
+          <div class="pill-row">
+            <button class="mini-pill active" data-bestof="1">1 Ván</button>
+            <button class="mini-pill" data-bestof="3">Chạm 2 (BO3)</button>
+            <button class="mini-pill" data-bestof="5">Chạm 3 (BO5)</button>
+          </div>
+        </div>
+
+        <div class="opt-box" id="opt-callpocket-box">
+          <span class="opt-label">Luật Gọi Lỗ (8 Bi)</span>
+          <div class="pill-row">
+            <button class="mini-pill active" data-callpocket="8only">Chỉ Bi 8 (8BP)</button>
+            <button class="mini-pill" data-callpocket="all">Gọi Mọi Lỗ</button>
+          </div>
+        </div>
+
+        <div class="opt-box hidden" id="opt-9ball-box">
+          <span class="opt-label">Tùy Chọn 9 Bi</span>
+          <div class="pill-row">
+            <button class="mini-pill active" id="btn-toggle-pushout">Push-Out: Bật</button>
+            <button class="mini-pill active" id="btn-toggle-3foul">3-Foul: Bật</button>
+          </div>
+        </div>
+
+        <div class="opt-box">
+          <span class="opt-label">Độ Khó Bot AI</span>
+          <div class="pill-row">
+            <button class="mini-pill" data-bot="easy">Dễ</button>
+            <button class="mini-pill active" data-bot="medium">Vừa</button>
+            <button class="mini-pill" data-bot="hard">Cao Thủ</button>
+          </div>
+        </div>
+
+        <div class="opt-box cue-summary-box">
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:6px;">
+            <span class="opt-label">Bàn &amp; Cây Cơ</span>
+            <div class="swatch-row" id="lobby-theme-swatches"></div>
+          </div>
+          <div id="lobby-cue-preview" class="cue-preview-bar"></div>
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:6px;">
+            <div style="min-width:0; flex:1;">
+              <div id="lobby-cue-name" style="font-size:12px; font-weight:900; color:#fde047; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">Cơ Gỗ Cổ Điển</div>
+              <div id="lobby-cue-mini-stats" style="font-size:10px; font-weight:800; color:#93c5fd;">Lực 4 • Ngắm 4 • Xoáy 4 • 28s</div>
+            </div>
+            <button id="btn-open-cue-gallery" class="btn btn-gold" style="padding:5px 10px; font-size:11.5px;">🎀 Kho Cơ</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================================================
+       2. IN-GAME SCREEN (AUTHENTIC SYDNEY 8 BALL POOL HUD & ARENA)
+       ============================================================ -->
+  <section id="game-screen" class="screen hidden">
+    <!-- TOP HUD BAR -->
+    <header class="top-hud">
+      <!-- Glossy Bright Green Menu Button -->
+      <button id="btn-hud-menu" class="hud-menu-btn" title="Menu &amp; Cài Đặt">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round">
+          <line x1="4" y1="6" x2="20" y2="6" />
+          <line x1="4" y1="12" x2="20" y2="12" />
+          <line x1="4" y1="18" x2="20" y2="18" />
+        </svg>
+      </button>
+
+      <!-- Left Player (P1) -->
+      <div class="player-hud left" id="hud-p1">
+        <div class="player-info-col">
+          <div class="player-name-row">
+            <span class="star-badge-svg" id="p1-badge"></span>
+            <span class="player-name-text" id="p1-name">Bạn</span>
+          </div>
+          <div class="ball-slots-row" id="p1-slots"></div>
+        </div>
+        <div class="avatar-timer-frame" id="p1-avatar-frame">
+          <div class="avatar-inner" id="p1-avatar"></div>
+        </div>
+        <div class="chat-bubble hidden" id="p1-chat-bubble"></div>
+      </div>
+
+      <!-- Center Gold Coins Pot & Score Shield -->
+      <div class="center-pot-badge">
+        <div class="pot-top">
+          <span class="coin-svg-sm" id="hud-coin-icon"></span>
+          <span id="hud-score-text">0 - 0</span>
+        </div>
+        <div class="pot-sub" id="hud-mode-label">8-BALL</div>
+      </div>
+
+      <!-- Right Player (P2) -->
+      <div class="player-hud right" id="hud-p2">
+        <div class="avatar-timer-frame" id="p2-avatar-frame">
+          <div class="avatar-inner" id="p2-avatar"></div>
+        </div>
+        <div class="player-info-col">
+          <div class="player-name-row">
+            <span class="star-badge-svg" id="p2-badge"></span>
+            <span class="player-name-text" id="p2-name">Người Chơi 2</span>
+          </div>
+          <div class="ball-slots-row" id="p2-slots"></div>
+        </div>
+        <div class="chat-bubble hidden" id="p2-chat-bubble"></div>
+      </div>
+
+      <!-- Top-Right Quick Controls (Yellow Chat + Sound + Big 3D Spin Cue + Red Lightning Cue Gallery) -->
+      <div class="hud-right-tools">
+        <button id="btn-quick-chat" class="hud-chat-btn" title="Nhắn Nhanh"></button>
+        <button id="btn-hud-sound" class="hud-icon-btn" title="Bật/Tắt Âm Thanh">🔊</button>
+        <button id="btn-cue-ingame" class="hud-lightning-btn" title="Đổi Cơ &amp; Xem Chỉ Số"></button>
+        <button id="btn-spin-picker" class="spin-cue-btn" title="Chỉnh Ép-Phê (Xoáy Bi)">
+          <span class="spin-cue-dot" id="hud-spin-dot"></span>
+        </button>
+      </div>
+    </header>
+
+    <!-- ARENA STAGE: POWER METER + TABLE + MECHANICAL FINE-AIM WHEEL -->
+    <main class="arena-stage" id="arena-stage">
+      <!-- Authentic Gunmetal Vertical Power Gauge -->
+      <div class="power-panel" id="power-slider" title="Kéo xuống để nạp lực, kéo lên đỉnh để hủy">
+        <div class="power-scale-marks">
+          <span></span><span></span><span></span><span></span><span></span>
+        </div>
+        <div class="power-track">
+          <div class="power-fill" id="power-fill"></div>
+          <div class="power-cue-knob" id="power-cue-knob">
+            <svg viewBox="0 0 18 92" width="16" height="86" xmlns="http://www.w3.org/2000/svg">
+              <rect x="6" y="1" width="6" height="5" rx="1.5" fill="#2563eb"/>
+              <rect x="6" y="6" width="6" height="7" fill="#f8fafc"/>
+              <polygon points="6,13 12,13 13,44 5,44" fill="#ecd5a8"/>
+              <rect x="5" y="44" width="8" height="4" fill="#cbd5e1"/>
+              <polygon points="5,48 13,48 14,84 4,84" fill="#6b1d1a"/>
+              <rect x="4" y="84" width="10" height="4" fill="#facc15"/>
+              <rect x="4.5" y="88" width="9" height="3.5" rx="1.5" fill="#0f172a"/>
+              <rect x="6.5" y="6" width="2" height="82" fill="rgba(255,255,255,0.28)"/>
+            </svg>
+          </div>
+        </div>
+        <div class="power-pct-label" id="power-pct-label">LỰC</div>
+      </div>
+
+      <!-- Main Table Canvas -->
+      <div class="table-wrap">
+        <div class="status-banner" id="status-banner">Phá bi 8-Ball!</div>
+        <canvas id="pool-canvas"></canvas>
+
+        <!-- 9-Ball Push-Out Action Bar -->
+        <div class="pushout-bar hidden" id="pushout-bar">
+          <button id="btn-do-pushout" class="btn btn-gold" style="padding:5px 10px; font-size:12px;">🎯 Đánh Push-Out</button>
+          <button id="btn-pushout-take" class="btn btn-green hidden" style="padding:5px 10px; font-size:12px;">✅ Đánh Tiếp</button>
+          <button id="btn-pushout-pass" class="btn btn-blue hidden" style="padding:5px 10px; font-size:12px;">🔁 Nhường Đối Thủ</button>
+        </div>
+      </div>
+
+      <!-- Mechanical Scrolling Fine-Aim Wheel -->
+      <div class="fine-wheel-panel" id="fine-wheel" title="Vuốt lên/xuống để chỉnh góc siêu mịn">
+        <div class="fine-wheel-track" id="fine-wheel-track">
+          <div class="fine-notch"></div>
+          <div class="fine-notch major"></div>
+          <div class="fine-notch"></div>
+          <div class="fine-notch"></div>
+          <div class="fine-notch major"></div>
+          <div class="fine-notch"></div>
+          <div class="fine-notch"></div>
+          <div class="fine-notch major"></div>
+          <div class="fine-notch"></div>
+          <div class="fine-notch"></div>
+          <div class="fine-notch major"></div>
+          <div class="fine-notch"></div>
+          <div class="fine-notch"></div>
+          <div class="fine-notch major"></div>
+          <div class="fine-notch"></div>
+        </div>
+        <div class="fine-wheel-gloss"></div>
+      </div>
+    </main>
+  </section>
+
+  <!-- ============================================================
+       3. MODALS (CUE GALLERY + SECRET UNLOCK, ONLINE, SPIN, CHAT, SETTINGS, RESULT)
+       ============================================================ -->
+
+  <!-- Cute Cue Gallery & Secret Password Unlock Modal -->
+  <div id="cue-modal" class="modal-backdrop hidden">
+    <div class="modal-card cue-modal-card">
+      <div class="modal-head">
+        <h2>🎀 Kho Cơ Cute &amp; Chỉ Số Thật</h2>
+        <button class="close-btn" id="btn-close-cue">✕</button>
+      </div>
+
+      <!-- Secret 'bopbop' Password Unlock Banner -->
+      <div class="secret-unlock-box" id="secret-unlock-box">
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+          <span style="font-size:12px; font-weight:900; color:#f9a8d4;">✨ Cơ Bí Mật Full 10/10 Chỉ Số (Kỳ Lân BopBop)</span>
+          <span id="secret-status-tag" style="font-size:11px; font-weight:900; color:#fde047;">🔒 Chưa Mở Khóa</span>
+        </div>
+        <div class="input-row" id="secret-input-row">
+          <input id="input-cue-pass" class="room-input" type="text" maxlength="20" placeholder="Nhập mật khẩu bí mật..." style="text-transform:none;" />
+          <button id="btn-unlock-cue" class="btn btn-gold">🔓 Mở Khóa</button>
+        </div>
+        <div id="cue-pass-msg" class="hidden" style="font-size:11.5px; font-weight:800;"></div>
+      </div>
+
+      <!-- 8 Cue Cards with 4 Stat Bars -->
+      <div id="cue-gallery-list" class="cue-gallery-list"></div>
+    </div>
+  </div>
+
+  <!-- Online Multiplayer Modal -->
+  <div id="online-modal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2>🌐 Phòng Chơi Online 2 Người</h2>
+        <button class="close-btn" id="btn-close-online">✕</button>
+      </div>
+
+      <div id="online-status-pill" class="online-box" style="font-size:12px; font-weight:800; color:#7dd3fc;">
+        📡 Đang kết nối máy chủ Online...
+      </div>
+
+      <div id="online-error-box" class="inline-error hidden"></div>
+
+      <div class="online-box">
+        <div style="display:flex; align-items:center; justify-content:space-between;">
+          <span style="font-size:12px; font-weight:900; color:#6ee7b7;">📡 Danh Sách Phòng Đang Mở</span>
+          <button id="btn-refresh-rooms" class="btn btn-ghost" style="padding:4px 9px; font-size:11px;">🔄 Làm Mới</button>
+        </div>
+        <div id="public-rooms-list" class="rooms-list">
+          <div style="font-size:12px; color:#94a3b8; text-align:center; padding:8px;">Chưa có phòng công khai — bấm "Mở Phòng" rồi gửi Mã hoặc Link mời cho bạn bè vào chơi ngay!</div>
+        </div>
+      </div>
+
+      <div class="online-box">
+        <span style="font-size:12px; font-weight:900; color:#fde047;">✨ Tạo Phòng Mới (Chủ Phòng)</span>
+        <div class="input-row">
+          <input id="input-host-code" class="room-input" type="text" maxlength="14" placeholder="VD: BIDA-888" />
+          <button id="btn-random-code" class="btn btn-ghost" style="padding:8px 10px;" title="Tạo mã ngẫu nhiên">🎲</button>
+          <button id="btn-create-room" class="btn btn-green">Mở Phòng</button>
+        </div>
+        <div id="host-wait-box" class="hidden" style="display:flex; flex-direction:column; gap:6px; margin-top:4px;">
+          <div id="host-wait-text" style="font-size:12px; font-weight:800; color:#86efac;">⏳ Đang chờ bạn vào phòng...</div>
+          <div class="input-row">
+            <button id="btn-copy-code" class="btn btn-blue" style="flex:1; padding:6px 10px; font-size:12px;">📋 Copy Mã</button>
+            <button id="btn-copy-link" class="btn btn-gold" style="flex:1; padding:6px 10px; font-size:12px;">🔗 Copy Link Mời</button>
+            <button id="btn-cancel-host" class="btn btn-red" style="padding:6px 10px; font-size:12px;">Hủy</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="online-box">
+        <span style="font-size:12px; font-weight:900; color:#7dd3fc;">🚪 Vào Phòng Bằng Mã</span>
+        <div class="input-row">
+          <input id="input-join-code" class="room-input" type="text" maxlength="14" placeholder="Nhập mã phòng..." />
+          <button id="btn-join-room" class="btn btn-blue">Vào Ngay</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Spin Picker Modal -->
+  <div id="spin-modal" class="modal-backdrop hidden">
+    <div class="modal-card" style="width:min(340px, 92vw);">
+      <div class="modal-head">
+        <h2>🎯 Chỉnh Ép-Phê Bi Cái</h2>
+        <button class="close-btn" id="btn-close-spin">✕</button>
+      </div>
+      <div class="spin-disc-wrap">
+        <div class="spin-pad" id="spin-pad">
+          <div class="spin-crosshair-h"></div>
+          <div class="spin-crosshair-v"></div>
+          <div class="spin-safe-ring"></div>
+          <div class="spin-pad-dot" id="spin-pad-dot"></div>
+        </div>
+        <div id="spin-label-text" style="font-size:12px; font-weight:700; color:#cbd5e1;">Đánh Tâm Bi (Stun)</div>
+        <div style="display:flex; gap:8px; width:100%;">
+          <button id="btn-reset-spin" class="btn btn-ghost" style="flex:1;">Đặt Lại Tâm</button>
+          <button id="btn-done-spin" class="btn btn-green" style="flex:1;">Xong</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Quick Chat Modal -->
+  <div id="chat-modal" class="modal-backdrop hidden">
+    <div class="modal-card" style="width:min(360px, 92vw);">
+      <div class="modal-head">
+        <h2>💬 Nhắn Nhanh</h2>
+        <button class="close-btn" id="btn-close-chat">✕</button>
+      </div>
+      <div class="quick-chat-grid" id="quick-chat-grid"></div>
+    </div>
+  </div>
+
+  <!-- Menu & Settings Modal -->
+  <div id="menu-modal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2>⚙️ Menu &amp; Cài Đặt</h2>
+        <button class="close-btn" id="btn-close-menu">✕</button>
+      </div>
+      <div id="online-connection-banner" class="hidden online-box" style="font-size:12px; font-weight:700; color:#6ee7b7;"></div>
+
+      <div class="opt-box">
+        <span class="opt-label">Tiện Ích Giao Diện</span>
+        <div class="pill-row">
+          <button id="btn-swap-power" class="mini-pill">Thanh Lực: Trái</button>
+          <button id="btn-toggle-guide" class="mini-pill active">Tia Ngắm: Bật</button>
+          <button id="btn-fullscreen" class="mini-pill">⛶ Toàn Màn Hình</button>
+        </div>
+      </div>
+
+      <div class="opt-box">
+        <span class="opt-label">Đổi Màu Nỉ Bàn &amp; Kho Cơ</span>
+        <div class="cue-theme-stack">
+          <div class="swatch-row" id="menu-theme-swatches"></div>
+          <div id="menu-cue-preview" class="cue-preview-bar"></div>
+          <button id="btn-menu-cue-gallery" class="btn btn-gold" style="padding:6px 10px; font-size:12px;">🎀 Mở Kho Cơ &amp; Chỉ Số</button>
+        </div>
+      </div>
+
+      <div style="display:flex; flex-wrap:wrap; gap:8px;">
+        <button id="btn-rerack" class="btn btn-blue" style="flex:1;">🔄 Xếp Lại Bi</button>
+        <button id="btn-exit-lobby" class="btn btn-red" style="flex:1;">🏠 Về Sảnh Chính</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Rack / Match Result Modal -->
+  <div id="result-modal" class="modal-backdrop hidden">
+    <div class="modal-card" style="text-align:center;">
+      <div style="font-size:44px; line-height:1;" id="result-icon">🏆</div>
+      <h2 id="result-title" style="font-size:22px; font-weight:800; color:#fde047;">CHIẾN THẮNG!</h2>
+      <p id="result-desc" style="font-size:13px; font-weight:600; color:#cbd5e1;"></p>
+      <div id="result-score-pill" style="font-size:18px; font-weight:800; color:#fff; background:rgba(15,23,42,0.85); padding:8px 16px; border-radius:12px; border:1px solid rgba(250,204,21,0.4);">0 - 0</div>
+      <div id="result-rematch-status" class="hidden" style="font-size:12px; font-weight:700; color:#6ee7b7;"></div>
+      <div style="display:flex; gap:8px; justify-content:center; flex-wrap:wrap;">
+        <button id="btn-next-rack" class="btn btn-green" style="flex:1;">🎱 Ván Mới</button>
+        <button id="btn-result-lobby" class="btn btn-ghost" style="flex:1;">🏠 Sảnh Chính</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Portrait Rotate Hint -->
+  <div id="portrait-rotate-hint" class="portrait-hint">
+    <div style="font-size:46px;">📱↻</div>
+    <h3 style="font-size:18px; font-weight:800; color:#fde047;">Xoay Ngang Điện Thoại Để Chơi Chuẩn Nhất</h3>
+    <p style="font-size:13px; color:#cbd5e1; max-width:300px;">Màn hình ngang giúp hiển thị bàn bida to rõ, thanh kéo lực và góc ngắm cực mượt như 8 Ball Pool.</p>
+    <button id="btn-allow-portrait" class="btn btn-blue">Vẫn Chơi Màn Hình Dọc</button>
+  </div>
+
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>
