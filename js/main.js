@@ -42,11 +42,16 @@ import {
   applyPushOutDecision,
   applyTurnTimeoutFoul,
 } from './rules.js';
-import { PoolRenderer } from './renderer.js?v=2';
-import { audio } from './audio.js';
-import { PoolControls } from './controls.js';
+import { PoolRenderer } from './renderer.js?v=3';
+import { audio } from './audio.js?v=3';
+import { PoolControls } from './controls.js?v=3';
 import { chooseBotMove, BOT_PROFILES } from './ai.js';
-import { OnlineManager, generateRandomRoomCode, sanitizeRoomCode, decodeMatchState } from './online.js?v=2';
+import { OnlineManager, generateRandomRoomCode, sanitizeRoomCode, decodeMatchState } from './online.js?v=3';
+
+const SVG_SOUND_ON = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>';
+const SVG_SOUND_OFF = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>';
+const SVG_TROPHY = '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>';
+const SVG_RACK = '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.4"/><path d="M12 8.6v6.8"/></svg>';
 import {
   AVATAR_LIST,
   sanitizeAvatarId,
@@ -118,6 +123,7 @@ const app = {
   rackSeed: Date.now() & 0x7fffffff,
 
   aimAngle: 0,
+  aimTargetAngle: null,
   remoteAimTarget: 0,
   power: 0,
   isDraggingPower: false,
@@ -285,7 +291,7 @@ const online = new OnlineManager({
   onWaitTick(sec) {
     const mm = String(Math.floor(sec / 60)).padStart(2, '0');
     const ss = String(sec % 60).padStart(2, '0');
-    el.hostWaitText.textContent = `⏳ Đang chờ đối thủ vào [${online.roomCode}] (${mm}:${ss})`;
+    el.hostWaitText.textContent = `Đang chờ đối thủ [${online.roomCode}] (${mm}:${ss})`;
   },
   onWaitExpired() {
     el.hostWaitBox.classList.add('hidden');
@@ -293,7 +299,7 @@ const online = new OnlineManager({
   },
   onPingUpdate(ms) {
     if (app.playMode === 'online' && online.isConnected) {
-      el.onlineConnBanner.textContent = `🟢 Online • Phòng [${online.roomCode}] • Ping ${ms}ms`;
+      el.onlineConnBanner.textContent = `Online • Phòng [${online.roomCode}] • ${ms}ms`;
     }
   },
   onMatchReady({ roomCode, mySeat, opponent, meta }) {
@@ -338,13 +344,13 @@ const online = new OnlineManager({
       seed: meta?.seed || 12345,
     });
     el.onlineConnBanner.classList.remove('hidden');
-    el.onlineConnBanner.textContent = `🟢 Online • Phòng [${roomCode}] • Ping ${online.pingMs}ms`;
-    showChatBubble(1 - mySeat, 'Đã vào bàn! 🎱');
+    el.onlineConnBanner.textContent = `Online • Phòng [${roomCode}] • ${online.pingMs}ms`;
+    showChatBubble(1 - mySeat, 'Đã vào bàn.');
   },
   onOpponentLeft() {
     if (app.screen === 'game' && app.playMode === 'online') {
-      setStatusBanner('⚠️ Đối thủ đã rời phòng!', 'foul');
-      el.onlineConnBanner.textContent = `🔴 Đối thủ đã thoát khỏi phòng [${online.roomCode || ''}]`;
+      setStatusBanner('Đối thủ đã rời phòng', 'foul');
+      el.onlineConnBanner.textContent = `Đối thủ đã thoát [${online.roomCode || ''}]`;
     }
   },
   onRemoteAim(val) {
@@ -470,7 +476,7 @@ const online = new OnlineManager({
     if (myVoted && !opponentVoted) {
       el.resultRematchStatus.textContent = '⏳ Đã sẵn sàng — đang chờ đối thủ bấm Ván Mới...';
     } else if (!myVoted && opponentVoted) {
-      el.resultRematchStatus.textContent = '🔥 Đối thủ muốn chơi tiếp! Bấm "Ván Mới" ngay.';
+      el.resultRematchStatus.textContent = 'Đối thủ đã sẵn sàng — bấm Ván Mới để tiếp tục.';
     }
   },
 });
@@ -518,9 +524,15 @@ const poolControls = new PoolControls({
       needsCallPocket: needsCallPocket(app.matchState, app.balls),
     };
   },
-  onAimChange: (newAngle) => {
-    app.aimAngle = newAngle;
-    broadcastOnlineAim();
+  onAimChange: (newAngle, smooth = false) => {
+    if (smooth) {
+      app.aimTargetAngle = newAngle;
+      broadcastOnlineAim(newAngle);
+    } else {
+      app.aimTargetAngle = null;
+      app.aimAngle = newAngle;
+      broadcastOnlineAim();
+    }
   },
   onPowerChange: (p, isDragging) => {
     app.power = p;
@@ -529,8 +541,19 @@ const poolControls = new PoolControls({
     updatePowerGaugeUI();
     broadcastOnlineAim();
   },
+  onPowerDetent: (bucket) => {
+    audio.playPowerTick(bucket);
+  },
+  onPowerCancel: () => {
+    audio.playUiClick();
+    setStatusBanner('Đã hủy lực đánh', 'info');
+  },
   onShoot: (p) => {
     if (!canLocalUserInteract()) return;
+    if (app.aimTargetAngle !== null) {
+      app.aimAngle = app.aimTargetAngle;
+      app.aimTargetAngle = null;
+    }
     const activeCueId = getActiveCueId();
     const cueStats = getCueStatParams(activeCueId);
     if (needsCallPocket(app.matchState, app.balls) && app.matchState.calledPocket === null) {
@@ -555,8 +578,8 @@ const poolControls = new PoolControls({
       } else {
         setStatusBanner(
           app.matchState.callPocketMode === 'all'
-            ? '⚠️ Hãy chạm vào lỗ muốn đánh bi vào trước!'
-            : '⚠️ Hãy chạm vào lỗ muốn đánh bi 8 trước!',
+            ? 'Hãy chạm chọn lỗ muốn đánh bi vào trước'
+            : 'Hãy chạm chọn lỗ muốn đánh bi 8 trước',
           'foul'
         );
         app.power = 0;
@@ -622,12 +645,12 @@ function getActiveCueId() {
   return prefs.cueSkinId;
 }
 
-function broadcastOnlineAim() {
+function broadcastOnlineAim(angleOverride = null) {
   if (app.playMode !== 'online' || app.matchState.currentTurn !== app.mySeat) return;
   const cue = getBall(app.balls, 0);
   if (!cue) return;
   online.sendAim({
-    angle: app.aimAngle,
+    angle: angleOverride ?? app.aimAngle,
     power: app.power,
     tipX: app.tipX,
     tipY: app.tipY,
@@ -959,7 +982,10 @@ function maybeTriggerBotTurn() {
       app.matchState.calledPocket = move.calledPocket ?? 0;
     }
 
-    // Smoothly sweep aim angle & pull power cue before shooting
+    app.aimTargetAngle = null;
+  app.remoteAimTarget = 0;
+  // Smoothly sweep aim angle & pull power cue before shooting
+  // (bot animation clears quick-tap target)
     const startAngle = app.aimAngle;
     let diff = move.angle - startAngle;
     while (diff > Math.PI) diff -= Math.PI * 2;
@@ -1043,6 +1069,17 @@ function mainLoop(nowMs) {
     while (diff > Math.PI) diff -= Math.PI * 2;
     while (diff < -Math.PI) diff += Math.PI * 2;
     app.aimAngle += diff * Math.min(1, rawDt * 18);
+  } else if (app.aimTargetAngle !== null && !app.isSimulating && !app.cueThrustAnim.active) {
+    // Smoothly ease local quick-tap aim target without affecting drag latency
+    let diff = app.aimTargetAngle - app.aimAngle;
+    while (diff > Math.PI) diff -= Math.PI * 2;
+    while (diff < -Math.PI) diff += Math.PI * 2;
+    if (Math.abs(diff) < 0.002) {
+      app.aimAngle = app.aimTargetAngle;
+      app.aimTargetAngle = null;
+    } else {
+      app.aimAngle += diff * Math.min(1, rawDt * 24);
+    }
   }
 
   // Snappy 130ms cue strike (0..45ms impact thrust + 45..130ms smooth follow-through)
@@ -1278,12 +1315,12 @@ function updatePowerGaugeUI() {
   }
 
   if (app.isDraggingPower) {
-    el.powerPctLabel.textContent = app.power < 0.06 ? 'HỦY' : `${pct}%`;
-    el.powerPctLabel.style.color = app.power < 0.06 ? '#f87171' : (app.power > 0.78 ? '#fb923c' : '#fde047');
+    el.powerPctLabel.textContent = app.power < 0.06 ? 'Hủy' : `${pct}%`;
+    el.powerPctLabel.style.color = app.power < 0.06 ? '#f87171' : (app.power > 0.78 ? '#f59e0b' : '#d4a853');
     el.powerSlider.classList.toggle('power-hot', app.power > 0.78);
   } else {
-    el.powerPctLabel.textContent = 'LỰC';
-    el.powerPctLabel.style.color = '#fde047';
+    el.powerPctLabel.textContent = 'Lực';
+    el.powerPctLabel.style.color = '#d4a853';
     el.powerSlider.classList.remove('power-hot');
   }
 }
@@ -1365,14 +1402,14 @@ function showResultModal() {
   const winnerName = app.players[winnerIdx]?.name || `Người Chơi ${winnerIdx + 1}`;
   const isMatchOver = ms.matchWinner !== null;
 
-  el.resultIcon.textContent = isMatchOver ? '🏆' : '🎱';
+  el.resultIcon.innerHTML = isMatchOver ? SVG_TROPHY : SVG_RACK;
   el.resultTitle.textContent = isMatchOver
-    ? `${winnerName.toUpperCase()} VÔ ĐỊCH!`
-    : `${winnerName.toUpperCase()} THẮNG VÁN ${ms.rackNumber}!`;
+    ? `${winnerName} vô địch`
+    : `${winnerName} thắng ván ${ms.rackNumber}`;
   el.resultDesc.textContent = ms.lastBanner;
   el.resultScorePill.textContent = `${app.players[0].name} ${ms.scores[0]} - ${ms.scores[1]} ${app.players[1].name}`;
 
-  el.btnNextRack.textContent = isMatchOver ? '🔄 Chơi Trận Mới' : '🎱 Ván Tiếp Theo';
+  el.btnNextRack.textContent = isMatchOver ? 'Chơi trận mới' : 'Ván tiếp theo';
   el.resultRematchStatus.classList.add('hidden');
   el.resultModal.classList.remove('hidden');
 }
@@ -1400,7 +1437,7 @@ function renderPublicRooms(rooms) {
 
   for (const r of rooms) {
     const code = sanitizeRoomCode(r.code || '');
-    const modeTag = r.gameType === '9ball' ? '🟡 9 Bi' : '🎱 8 Bi';
+    const modeTag = r.gameType === '9ball' ? '9 Bi' : '8 Bi';
     const boTag = `BO${r.bestOf || 1}`;
     const full = (r.playerCount || 1) >= 2;
     const isMine = online.roomCode === code;
@@ -1413,26 +1450,25 @@ function renderPublicRooms(rooms) {
     leftCol.style.minWidth = '0';
 
     const titleLine = document.createElement('div');
-    titleLine.style.cssText = 'font-size:13px; font-weight:800; color:#fde047;';
-    titleLine.textContent = `😎 ${safeHostName} `;
+    titleLine.className = 'room-row-title';
+    titleLine.textContent = `${safeHostName} `;
 
     const codeSpan = document.createElement('span');
-    codeSpan.style.cssText = 'font-size:11.5px; color:#bae6fd; font-weight:700;';
+    codeSpan.className = 'room-row-code';
     codeSpan.textContent = `[${code}]`;
     titleLine.appendChild(codeSpan);
 
     const subLine = document.createElement('div');
-    subLine.style.cssText = 'font-size:11px; font-weight:600; color:#cbd5e1;';
+    subLine.className = 'room-row-meta';
     subLine.textContent = `${modeTag} • ${boTag} • ${r.playerCount || 1}/2 người`;
 
     leftCol.appendChild(titleLine);
     leftCol.appendChild(subLine);
 
     const joinBtn = document.createElement('button');
-    joinBtn.className = `btn ${full || isMine ? 'btn-ghost' : 'btn-green'}`;
-    joinBtn.style.cssText = 'padding:6px 10px; font-size:12px;';
+    joinBtn.className = `btn ${full || isMine ? 'btn-ghost' : 'btn-green'} room-join-btn`;
     if (full || isMine) joinBtn.disabled = true;
-    joinBtn.textContent = isMine ? '✅ Phòng Của Bạn' : (full ? 'Đã Đủ' : '🎱 Vào Luôn');
+    joinBtn.textContent = isMine ? 'Phòng của bạn' : (full ? 'Đã đủ' : 'Vào luôn');
     if (!isMine && !full) {
       joinBtn.addEventListener('click', () => handleJoinRoom(code));
     }
@@ -1463,11 +1499,11 @@ async function openOnlineModal() {
     el.inputHostCode.value = generateRandomRoomCode();
   }
   if (online.isReady()) {
-    el.onlineStatusPill.textContent = '🟢 Sẵn Sàng Chơi Online! Đặt tên rồi Mở Phòng hoặc bấm "Vào Luôn".';
+    el.onlineStatusPill.textContent = 'Sẵn sàng kết nối • Đặt tên rồi Mở Phòng hoặc chọn phòng bên dưới.';
     online.subscribePublicRooms(renderPublicRooms);
     online.refreshPublicRooms(renderPublicRooms).catch(() => {});
   } else {
-    el.onlineStatusPill.textContent = '⚠️ Chưa kết nối được mạng Online (kiểm tra kết nối Internet).';
+    el.onlineStatusPill.textContent = 'Chưa kết nối được máy chủ Online (kiểm tra mạng).';
   }
 }
 
@@ -1478,7 +1514,7 @@ async function handleCreateRoom() {
     const code = sanitizeRoomCode(el.inputHostCode.value || generateRandomRoomCode());
     el.inputHostCode.value = code;
     el.inputJoinCode.value = code;
-    el.onlineStatusPill.textContent = `⏳ Đang mở phòng [${code}]...`;
+    el.onlineStatusPill.textContent = `Đang mở phòng [${code}]...`;
     const res = await online.createRoom({
       roomCode: code,
       playerName: activeName,
@@ -1494,11 +1530,11 @@ async function handleCreateRoom() {
     const transport = typeof res === 'object' ? res.transport : 'firebase';
     el.hostWaitBox.classList.remove('hidden');
     el.onlineStatusPill.textContent = transport === 'peerjs'
-      ? `🟢 Đã mở phòng P2P [${code}] (${activeName})! Đã hiện ở Phòng Đang Mở cho bạn bè bấm Vào Luôn.`
-      : `🟢 Đã mở phòng [${code}] (${activeName})! Bạn bè có thể bấm "Vào Luôn" ngay lập tức.`;
+      ? `Đã mở phòng P2P [${code}] (${activeName}) — đã hiện ở danh sách chờ.`
+      : `Đã mở phòng [${code}] (${activeName}) — đối thủ có thể bấm Vào Luôn.`;
     online.refreshPublicRooms(renderPublicRooms).catch(() => {});
   } catch (err) {
-    el.onlineStatusPill.textContent = '⚠️ Không tạo được phòng.';
+    el.onlineStatusPill.textContent = 'Không tạo được phòng.';
     showOnlineError(err?.message || 'Lỗi tạo phòng');
   }
 }
@@ -1509,7 +1545,7 @@ async function handleJoinRoom(customCode = null) {
     const activeName = getEffectiveOnlineName();
     const code = sanitizeRoomCode(customCode || el.inputJoinCode.value || el.inputHostCode.value);
     el.inputJoinCode.value = code;
-    el.onlineStatusPill.textContent = `⏳ [${activeName}] đang vào phòng [${code}]...`;
+    el.onlineStatusPill.textContent = `[${activeName}] đang vào phòng [${code}]...`;
     await online.joinRoom({
       roomCode: code,
       playerName: activeName,
@@ -1517,7 +1553,7 @@ async function handleJoinRoom(customCode = null) {
       cueSkinId: prefs.cueSkinId,
     });
   } catch (err) {
-    el.onlineStatusPill.textContent = '🟢 Sẵn Sàng Chơi Online';
+    el.onlineStatusPill.textContent = 'Sẵn sàng chơi Online';
     showOnlineError(err?.message || 'Không vào được phòng');
   }
 }
@@ -1625,8 +1661,8 @@ function renderCueGallery() {
 
     card.innerHTML = `
       <div class="cue-card-head">
-        <span style="font-size:12.5px; font-weight:900; color:${skin.secret ? '#f9a8d4' : '#f8fafc'};">${skin.name}</span>
-        <span class="cue-rarity-pill ${skin.secret ? 'secret' : ''}">${locked ? '🔒 BÍ MẬT' : skin.rarity}</span>
+        <span style="font-size:13px; font-weight:700; color:${skin.secret ? '#d4a853' : '#f1f5f9'};">${skin.name}</span>
+        <span class="cue-rarity-pill ${skin.secret ? 'secret' : ''}">${locked ? 'Bí mật' : skin.rarity}</span>
       </div>
       <div class="cue-preview-bar">${cuePreviewSvg(skin)}</div>
       <div class="stat-row"><span>Lực</span>${buildSegs(skin.stats.force, 'force')}<span>${skin.stats.force}/10</span></div>
@@ -1637,29 +1673,22 @@ function renderCueGallery() {
 
     const actionBtn = document.createElement('button');
     if (locked) {
-      actionBtn.className = 'btn btn-ghost';
-      actionBtn.style.fontSize = '11.5px';
-      actionBtn.style.padding = '6px 10px';
-      actionBtn.style.opacity = '0.82';
-      actionBtn.textContent = '🔒 Nhập Pass Để Mở Khóa';
+      actionBtn.className = 'btn btn-ghost cue-action-btn';
+      actionBtn.textContent = 'Nhập mật khẩu để mở';
       actionBtn.addEventListener('click', () => {
         el.inputCuePass?.focus();
         if (el.cuePassMsg) {
           el.cuePassMsg.classList.remove('hidden');
-          el.cuePassMsg.style.color = '#fde047';
-          el.cuePassMsg.textContent = '🔑 Hãy nhập mật khẩu bí mật vào ô phía trên!';
+          el.cuePassMsg.style.color = '#d4a853';
+          el.cuePassMsg.textContent = 'Nhập mật khẩu vào ô phía trên để mở khóa.';
         }
       });
     } else if (equipped) {
-      actionBtn.className = 'btn btn-green';
-      actionBtn.style.fontSize = '11.5px';
-      actionBtn.style.padding = '6px 10px';
-      actionBtn.textContent = '✅ Đang Trang Bị';
+      actionBtn.className = 'btn btn-green cue-action-btn';
+      actionBtn.textContent = 'Đang trang bị';
     } else {
-      actionBtn.className = 'btn btn-blue';
-      actionBtn.style.fontSize = '11.5px';
-      actionBtn.style.padding = '6px 10px';
-      actionBtn.textContent = '✨ Trang Bị Cơ Này';
+      actionBtn.className = 'btn btn-blue cue-action-btn';
+      actionBtn.textContent = 'Trang bị cơ này';
       actionBtn.addEventListener('click', () => {
         audio.init();
         audio.playUiClick();
@@ -1672,8 +1701,8 @@ function renderCueGallery() {
   }
 
   if (el.secretStatusTag) {
-    el.secretStatusTag.textContent = prefs.unlockedSecretCue ? '✅ Đã Mở Khóa' : '🔒 Chưa Mở Khóa';
-    el.secretStatusTag.style.color = prefs.unlockedSecretCue ? '#4ade80' : '#fde047';
+    el.secretStatusTag.textContent = prefs.unlockedSecretCue ? 'Đã mở khóa' : 'Chưa mở khóa';
+    el.secretStatusTag.style.color = prefs.unlockedSecretCue ? '#4ade80' : '#d4a853';
   }
   if (el.secretInputRow) {
     el.secretInputRow.classList.toggle('hidden', prefs.unlockedSecretCue);
@@ -1698,7 +1727,7 @@ function tryUnlockSecretCue() {
     if (el.cuePassMsg) {
       el.cuePassMsg.classList.remove('hidden');
       el.cuePassMsg.style.color = '#4ade80';
-      el.cuePassMsg.textContent = '🎉 Đã mở khóa & trang bị ✨ Cơ Kỳ Lân BopBop (Full 10/10 chỉ số)!';
+      el.cuePassMsg.textContent = 'Đã mở khóa & trang bị Cơ Kỳ Lân BopBop (10/10 toàn chỉ số).';
     }
   } else {
     audio.init();
@@ -1706,7 +1735,7 @@ function tryUnlockSecretCue() {
     if (el.cuePassMsg) {
       el.cuePassMsg.classList.remove('hidden');
       el.cuePassMsg.style.color = '#f87171';
-      el.cuePassMsg.textContent = '❌ Sai mật khẩu! Cơ full chỉ số vẫn đang bị khóa.';
+      el.cuePassMsg.textContent = 'Sai mật khẩu. Cơ bí mật vẫn đang khóa.';
     }
   }
 }
@@ -1736,10 +1765,13 @@ function syncLobbyPrefsUI() {
   el.btnToggle3Foul.textContent = `3-Foul: ${prefs.threeFoulEnabled ? 'Bật' : 'Tắt'}`;
   el.btnToggle3Foul.classList.toggle('active', prefs.threeFoulEnabled);
 
-  const sndIcon = prefs.muted ? '🔇' : '🔊';
-  el.btnHudSound.textContent = `${sndIcon} Âm Thanh: ${prefs.muted ? 'Tắt' : 'Bật'}`;
+  const sndSvg = prefs.muted ? SVG_SOUND_OFF : SVG_SOUND_ON;
+  el.btnHudSound.innerHTML = `${sndSvg}<span>Âm thanh: ${prefs.muted ? 'Tắt' : 'Bật'}</span>`;
   el.btnHudSound.classList.toggle('active', !prefs.muted);
-  if (el.btnLobbySound) el.btnLobbySound.textContent = sndIcon;
+  if (el.btnLobbySound) {
+    el.btnLobbySound.innerHTML = sndSvg;
+    el.btnLobbySound.setAttribute('aria-pressed', String(!prefs.muted));
+  }
   el.arenaStage.classList.toggle('power-right', prefs.powerSide === 'right');
   el.btnSwapPower.textContent = `Thanh Lực: ${prefs.powerSide === 'right' ? 'Phải' : 'Trái'}`;
   el.btnToggleGuide.textContent = `Tia Ngắm: ${prefs.showGuidelines ? 'Bật' : 'Tắt'}`;
@@ -2005,7 +2037,7 @@ function bindEvents() {
     el.btnHudFullscreen?.classList.toggle('active', isFs);
     if (el.btnMenuFullscreen) {
       el.btnMenuFullscreen.classList.toggle('active', isFs);
-      el.btnMenuFullscreen.textContent = isFs ? '⛶ Thoát Toàn Màn Hình' : '⛶ Toàn Màn Hình';
+      el.btnMenuFullscreen.textContent = isFs ? 'Thoát toàn màn hình' : 'Toàn màn hình';
     }
     setTimeout(resizeRenderer, 80);
   };
@@ -2119,13 +2151,13 @@ function bindEvents() {
   document.getElementById('btn-copy-code').addEventListener('click', () => {
     if (!online.roomCode) return;
     navigator.clipboard?.writeText(online.roomCode).catch(() => {});
-    el.onlineStatusPill.textContent = `📋 Đã copy mã phòng: ${online.roomCode}`;
+    el.onlineStatusPill.textContent = `Đã sao chép mã phòng: ${online.roomCode}`;
   });
   document.getElementById('btn-copy-link').addEventListener('click', () => {
     if (!online.roomCode) return;
     const url = `${window.location.origin}${window.location.pathname}?room=${encodeURIComponent(online.roomCode)}`;
     navigator.clipboard?.writeText(url).catch(() => {});
-    el.onlineStatusPill.textContent = `🔗 Đã copy link mời vào thẳng phòng [${online.roomCode}]!`;
+    el.onlineStatusPill.textContent = `Đã sao chép link mời [${online.roomCode}]`;
   });
 
   // Portrait helper dismiss button

@@ -38,11 +38,14 @@ export class PoolControls {
     this.onPocketCall = opts.onPocketCall;
     this.onPlacingStateChange = opts.onPlacingStateChange;
     this.onWheelVisualDelta = opts.onWheelVisualDelta || (() => {});
+    this.onPowerDetent = opts.onPowerDetent || (() => {});
+    this.onPowerCancel = opts.onPowerCancel || (() => {});
 
     this.canvasMode = null; // 'aim' | 'place'
     this.canvasPointerId = null;
     this.canvasGestureTurnRev = -1;
     this.canvasDownClient = null;
+    this.canvasLastClient = null;
     this.canvasMaxMoveCss = 0;
     this.canvasDownMs = 0;
     this.lastTouchAngle = 0;
@@ -54,6 +57,8 @@ export class PoolControls {
     this.powerGestureTurnRev = -1;
     this.powerStartY = 0;
     this.powerRangePx = 180;
+    this.powerPeak = 0;
+    this.lastDetentBucket = 0;
 
     this.wheelPointerId = null;
     this.wheelGestureTurnRev = -1;
@@ -135,6 +140,11 @@ export class PoolControls {
     // 5. DESKTOP KEYBOARD SHORTCUTS
     window.addEventListener('keydown', (e) => {
       if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+      if (e.code === 'KeyF') {
+        e.preventDefault();
+        document.getElementById('btn-hud-fullscreen')?.click();
+        return;
+      }
       const st = this.getState();
       if (!st.canInteract || st.isMoving) return;
       if (e.key === 'ArrowLeft') {
@@ -156,6 +166,7 @@ export class PoolControls {
     this.canvasPointerId = e.pointerId;
     this.canvasGestureTurnRev = st.turnRevision ?? 0;
     this.canvasDownClient = { x: e.clientX, y: e.clientY };
+    this.canvasLastClient = { x: e.clientX, y: e.clientY };
     this.canvasMaxMoveCss = 0;
     this.canvasDownMs = performance.now();
     try { this.canvas.setPointerCapture(e.pointerId); } catch {}
@@ -167,7 +178,7 @@ export class PoolControls {
     const cue = getBall(st.balls, 0);
     if (st.matchState.ballInHand && cue && !cue.pocketed) {
       const grabDist = Math.hypot(tablePt.x - cue.x, tablePt.y - cue.y);
-      const cssGrabPx = e.pointerType === 'touch' ? 42 : 30;
+      const cssGrabPx = e.pointerType === 'touch' ? 48 : 32;
       const hitRadius = Math.max(BALL_R * 2.0, cssGrabPx / viewScale);
       if (grabDist <= hitRadius) {
         this.canvasMode = 'place';
@@ -216,6 +227,10 @@ export class PoolControls {
       const cssMoved = Math.hypot(e.clientX - this.canvasDownClient.x, e.clientY - this.canvasDownClient.y);
       if (cssMoved > this.canvasMaxMoveCss) this.canvasMaxMoveCss = cssMoved;
     }
+    const stepCss = this.canvasLastClient
+      ? Math.hypot(e.clientX - this.canvasLastClient.x, e.clientY - this.canvasLastClient.y)
+      : 8;
+    this.canvasLastClient = { x: e.clientX, y: e.clientY };
 
     const tablePt = this.renderer.screenToTable(e.clientX, e.clientY);
     const cue = getBall(st.balls, 0);
@@ -242,9 +257,11 @@ export class PoolControls {
       const delta = normalizeAngleDiff(curAngle, this.lastTouchAngle);
       this.lastTouchAngle = curAngle;
 
-      // Dragging further from cue gives finer precision, dragging medium gives natural rotation
-      const precisionScale = dist > 260 ? 0.65 : (dist < 80 ? 0.55 : 0.92);
-      this.onAimChange(st.aimAngle + delta * precisionScale);
+      // Smooth continuous velocity + distance sensitivity: micro-movements give surgical precision, sweeps respond fluidly
+      const speedT = Math.min(1, Math.max(0, (stepCss - 2.2) / 11.8));
+      const speedFactor = 0.38 + 0.62 * speedT * speedT * (3 - 2 * speedT);
+      const distFactor = Math.min(1.0, Math.max(0.72, 210 / Math.max(120, dist)));
+      this.onAimChange(st.aimAngle + delta * speedFactor * distFactor, false);
     }
   }
 
@@ -274,7 +291,7 @@ export class PoolControls {
         const tablePt = this.renderer.screenToTable(e.clientX, e.clientY);
         const cue = getBall(st.balls, 0);
         if (cue && Math.hypot(tablePt.x - cue.x, tablePt.y - cue.y) > BALL_R * 2) {
-          this.onAimChange(Math.atan2(tablePt.y - cue.y, tablePt.x - cue.x));
+          this.onAimChange(Math.atan2(tablePt.y - cue.y, tablePt.x - cue.x), true);
         }
       }
     } else if (this.canvasMode === 'place') {
@@ -285,6 +302,7 @@ export class PoolControls {
     this.canvasPointerId = null;
     this.canvasGestureTurnRev = -1;
     this.canvasDownClient = null;
+    this.canvasLastClient = null;
     this.lastPointerPos = null;
     try { this.canvas.releasePointerCapture(e.pointerId); } catch {}
   }
@@ -302,6 +320,8 @@ export class PoolControls {
     this.powerPointerId = e.pointerId;
     this.powerGestureTurnRev = st.turnRevision ?? 0;
     this.powerStartY = e.clientY;
+    this.powerPeak = 0;
+    this.lastDetentBucket = 0;
     const rect = this.powerSliderEl.getBoundingClientRect();
     this.powerRangePx = Math.max(115, rect.height * 0.78);
     try { this.powerSliderEl.setPointerCapture(e.pointerId); } catch {}
@@ -316,7 +336,16 @@ export class PoolControls {
       this._onPowerCancel(e);
       return;
     }
-    this.onPowerChange(this._calcPowerFromClientY(e.clientY), true);
+    const p = this._calcPowerFromClientY(e.clientY);
+    if (p > this.powerPeak) this.powerPeak = p;
+    const bucket = p >= 0.98 ? 4 : Math.floor(p * 4);
+    if (bucket !== this.lastDetentBucket) {
+      if (bucket > this.lastDetentBucket && bucket > 0) {
+        this.onPowerDetent(bucket);
+      }
+      this.lastDetentBucket = bucket;
+    }
+    this.onPowerChange(p, true);
   }
 
   _onPowerUp(e) {
@@ -325,13 +354,19 @@ export class PoolControls {
     const st = this.getState();
     const sameTurn = (st.turnRevision ?? 0) === this.powerGestureTurnRev;
     const p = this._calcPowerFromClientY(e.clientY);
+    const peaked = this.powerPeak;
     this.powerPointerId = null;
     this.powerGestureTurnRev = -1;
+    this.powerPeak = 0;
+    this.lastDetentBucket = 0;
     try { this.powerSliderEl.releasePointerCapture(e.pointerId); } catch {}
 
     if (sameTurn && p >= CANCEL_POWER_THRESHOLD && st.canInteract && !st.isMoving) {
       this.onShoot(p);
     } else {
+      if (sameTurn && p < CANCEL_POWER_THRESHOLD && peaked >= 0.14) {
+        this.onPowerCancel();
+      }
       this.onPowerChange(0, false);
     }
   }
@@ -340,6 +375,8 @@ export class PoolControls {
     if (e.pointerId !== this.powerPointerId) return;
     this.powerPointerId = null;
     this.powerGestureTurnRev = -1;
+    this.powerPeak = 0;
+    this.lastDetentBucket = 0;
     try { this.powerSliderEl.releasePointerCapture(e.pointerId); } catch {}
     this.onPowerChange(0, false);
   }

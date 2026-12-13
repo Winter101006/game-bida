@@ -68,72 +68,98 @@ class SoundEngine {
     if (!this._canPlay()) return;
     const t = this.ctx.currentTime;
     const out = this._out();
-    const vol = 0.14 + Math.min(1, power) * 0.28;
+    const p = Math.min(1, Math.max(0.05, power));
+    const vol = 0.14 + p * 0.30;
 
-    // Crisp leather tip pop + shaft thud
+    // Warm maple shaft resonance + leather tip thump
+    const sub = this.ctx.createOscillator();
+    const subG = this.ctx.createGain();
+    sub.type = 'sine';
+    sub.frequency.setValueAtTime(112 + p * 65, t);
+    sub.frequency.exponentialRampToValueAtTime(44, t + 0.068);
+    subG.gain.setValueAtTime(vol * 0.72, t);
+    subG.gain.exponentialRampToValueAtTime(0.001, t + 0.072);
+    sub.connect(subG);
+    subG.connect(out);
+    sub.start(t);
+    sub.stop(t + 0.076);
+
     const osc = this.ctx.createOscillator();
     const gain = this.ctx.createGain();
     osc.type = 'triangle';
-    osc.frequency.setValueAtTime(235 + power * 185, t);
-    osc.frequency.exponentialRampToValueAtTime(72, t + 0.065);
-
-    gain.gain.setValueAtTime(vol, t);
-    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.072);
+    osc.frequency.setValueAtTime(260 + p * 195, t);
+    osc.frequency.exponentialRampToValueAtTime(78, t + 0.052);
+    gain.gain.setValueAtTime(vol * 0.85, t);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.058);
     osc.connect(gain);
     gain.connect(out);
     osc.start(t);
-    osc.stop(t + 0.078);
+    osc.stop(t + 0.064);
 
+    // Chalked leather tip bandpass noise transient
     if (this.noiseBuffer) {
       const src = this.ctx.createBufferSource();
       src.buffer = this.noiseBuffer;
       const filter = this.ctx.createBiquadFilter();
       filter.type = 'bandpass';
-      filter.frequency.value = 1850 + power * 950;
-      filter.Q.value = 1.6;
+      filter.frequency.value = 1950 + p * 1050;
+      filter.Q.value = 1.9;
       const nGain = this.ctx.createGain();
-      nGain.gain.setValueAtTime(vol * 0.62, t);
-      nGain.gain.exponentialRampToValueAtTime(0.001, t + 0.042);
+      nGain.gain.setValueAtTime(vol * 0.68, t);
+      nGain.gain.exponentialRampToValueAtTime(0.001, t + 0.036);
       src.connect(filter);
       filter.connect(nGain);
       nGain.connect(out);
       src.start(t);
-      src.stop(t + 0.048);
+      src.stop(t + 0.042);
     }
   }
 
   playBallHit(speed = 400) {
     if (!this._canPlay()) return;
     const now = performance.now();
-    if (now - this.lastBallHitAt < 12 && speed < 850) return;
+    if (now - this.lastBallHitAt < 11 && speed < 850) return;
     this.lastBallHitAt = now;
 
-    const norm = Math.max(0.05, Math.min(1, speed / 1200));
+    const norm = Math.max(0.04, Math.min(1, speed / 1200));
     const t = this.ctx.currentTime;
     const out = this._out();
 
-    // Aramith phenolic resin click: crisp transient partials + body resonance on breaks
-    const osc1 = this.ctx.createOscillator();
-    const osc2 = this.ctx.createOscillator();
-    const gain = this.ctx.createGain();
+    // Aramith phenolic resin modal acoustics: ultra-crisp 2.15k + 3.45k + 5.1k partials & 3ms noise crack
+    const freqs = [2150 + norm * 420, 3450 + norm * 520, 5100 + norm * 650];
+    const gains = [0.22, 0.14, 0.08];
+    const ampScale = 0.12 + norm * 0.92;
 
-    osc1.type = 'sine';
-    osc2.type = 'triangle';
-    osc1.frequency.setValueAtTime(2200 + norm * 650, t);
-    osc1.frequency.exponentialRampToValueAtTime(920, t + 0.026);
-    osc2.frequency.setValueAtTime(3600 + norm * 720, t);
-    osc2.frequency.exponentialRampToValueAtTime(1350, t + 0.021);
+    for (let i = 0; i < 3; i++) {
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freqs[i], t);
+      osc.frequency.exponentialRampToValueAtTime(freqs[i] * 0.56, t + 0.024);
+      gain.gain.setValueAtTime(gains[i] * ampScale, t);
+      gain.gain.exponentialRampToValueAtTime(0.0008, t + 0.028);
+      osc.connect(gain);
+      gain.connect(out);
+      osc.start(t);
+      osc.stop(t + 0.032);
+    }
 
-    gain.gain.setValueAtTime(0.045 + norm * 0.34, t);
-    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.034);
-
-    osc1.connect(gain);
-    osc2.connect(gain);
-    gain.connect(out);
-    osc1.start(t);
-    osc2.start(t);
-    osc1.stop(t + 0.038);
-    osc2.stop(t + 0.038);
+    if (this.noiseBuffer) {
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.noiseBuffer;
+      const bp = this.ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = 3200 + norm * 1400;
+      bp.Q.value = 2.4;
+      const ng = this.ctx.createGain();
+      ng.gain.setValueAtTime(0.05 + norm * 0.24, t);
+      ng.gain.exponentialRampToValueAtTime(0.001, t + 0.012);
+      src.connect(bp);
+      bp.connect(ng);
+      ng.connect(out);
+      src.start(t);
+      src.stop(t + 0.016);
+    }
   }
 
   playRailHit(speed = 300) {
@@ -146,18 +172,34 @@ class SoundEngine {
     const t = this.ctx.currentTime;
     const out = this._out();
 
+    // Rubber cushion low thump + hardwood rail apron body
     const osc = this.ctx.createOscillator();
     const gain = this.ctx.createGain();
     osc.type = 'sine';
-    osc.frequency.setValueAtTime(140 + norm * 48, t);
-    osc.frequency.exponentialRampToValueAtTime(48, t + 0.078);
-
-    gain.gain.setValueAtTime(0.04 + norm * 0.22, t);
-    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.082);
+    osc.frequency.setValueAtTime(118 + norm * 42, t);
+    osc.frequency.exponentialRampToValueAtTime(42, t + 0.082);
+    gain.gain.setValueAtTime(0.045 + norm * 0.24, t);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.088);
     osc.connect(gain);
     gain.connect(out);
     osc.start(t);
-    osc.stop(t + 0.088);
+    osc.stop(t + 0.094);
+
+    if (this.noiseBuffer) {
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.noiseBuffer;
+      const lp = this.ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = 340 + norm * 220;
+      const ng = this.ctx.createGain();
+      ng.gain.setValueAtTime(0.025 + norm * 0.12, t);
+      ng.gain.exponentialRampToValueAtTime(0.001, t + 0.048);
+      src.connect(lp);
+      lp.connect(ng);
+      ng.connect(out);
+      src.start(t);
+      src.stop(t + 0.052);
+    }
   }
 
   playPocketDrop() {
@@ -165,12 +207,12 @@ class SoundEngine {
     const t = this.ctx.currentTime;
     const out = this._out();
 
-    // Soft leather pocket thud + return track rattle
+    // Soft leather pocket drop cup thud + wooden return track clink
     const osc = this.ctx.createOscillator();
     const gain = this.ctx.createGain();
     osc.type = 'sine';
-    osc.frequency.setValueAtTime(185, t);
-    osc.frequency.exponentialRampToValueAtTime(58, t + 0.14);
+    osc.frequency.setValueAtTime(165, t);
+    osc.frequency.exponentialRampToValueAtTime(52, t + 0.14);
     gain.gain.setValueAtTime(0.24, t);
     gain.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
     osc.connect(gain);
@@ -178,18 +220,35 @@ class SoundEngine {
     osc.start(t);
     osc.stop(t + 0.17);
 
+    if (this.noiseBuffer) {
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.noiseBuffer;
+      const bp = this.ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = 540;
+      bp.Q.value = 1.4;
+      const ng = this.ctx.createGain();
+      ng.gain.setValueAtTime(0.11, t + 0.04);
+      ng.gain.exponentialRampToValueAtTime(0.001, t + 0.15);
+      src.connect(bp);
+      bp.connect(ng);
+      ng.connect(out);
+      src.start(t + 0.04);
+      src.stop(t + 0.16);
+    }
+
     const clink = this.ctx.createOscillator();
     const cGain = this.ctx.createGain();
     clink.type = 'triangle';
-    clink.frequency.setValueAtTime(900, t + 0.12);
-    clink.frequency.exponentialRampToValueAtTime(660, t + 0.20);
+    clink.frequency.setValueAtTime(940, t + 0.13);
+    clink.frequency.exponentialRampToValueAtTime(640, t + 0.22);
     cGain.gain.setValueAtTime(0.001, t);
-    cGain.gain.setValueAtTime(0.10, t + 0.12);
-    cGain.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
+    cGain.gain.setValueAtTime(0.095, t + 0.13);
+    cGain.gain.exponentialRampToValueAtTime(0.001, t + 0.24);
     clink.connect(cGain);
     cGain.connect(out);
-    clink.start(t + 0.11);
-    clink.stop(t + 0.23);
+    clink.start(t + 0.12);
+    clink.stop(t + 0.25);
   }
 
   playTick(urgent = false) {
@@ -255,14 +314,32 @@ class SoundEngine {
     const osc = this.ctx.createOscillator();
     const gain = this.ctx.createGain();
     osc.type = 'sine';
-    osc.frequency.setValueAtTime(620, t);
-    osc.frequency.exponentialRampToValueAtTime(420, t + 0.025);
-    gain.gain.setValueAtTime(0.06, t);
-    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.03);
+    osc.frequency.setValueAtTime(540, t);
+    osc.frequency.exponentialRampToValueAtTime(340, t + 0.02);
+    gain.gain.setValueAtTime(0.045, t);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.022);
     osc.connect(gain);
-    gain.connect(this.ctx.destination);
+    gain.connect(this._out());
     osc.start(t);
-    osc.stop(t + 0.032);
+    osc.stop(t + 0.025);
+  }
+
+  playPowerTick(step = 1) {
+    this.init();
+    if (!this._canPlay()) return;
+    const t = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'sine';
+    const baseF = 440 + Math.min(4, Math.max(1, step)) * 95;
+    osc.frequency.setValueAtTime(baseF, t);
+    osc.frequency.exponentialRampToValueAtTime(baseF * 0.72, t + 0.016);
+    gain.gain.setValueAtTime(0.032, t);
+    gain.gain.exponentialRampToValueAtTime(0.0008, t + 0.018);
+    osc.connect(gain);
+    gain.connect(this._out());
+    osc.start(t);
+    osc.stop(t + 0.021);
   }
 }
 

@@ -58,32 +58,32 @@ export class PoolRenderer {
   }
 
   _initBallSprites() {
-    // 1. Feathered contact AO + soft directional drop shadow sprite (96x96)
+    const c = 48;
+    // 1. Tight grounded contact AO + directional overhead shadow sprite (96x96 -> R=30 maps to BALL_R)
     const sh = document.createElement('canvas');
     sh.width = 96;
     sh.height = 96;
     const sctx = sh.getContext('2d');
-    const c = 48;
-    const gAmbient = sctx.createRadialGradient(c + 3, c + 4, 14, c + 3, c + 4, 42);
-    gAmbient.addColorStop(0, 'rgba(0, 0, 0, 0.34)');
-    gAmbient.addColorStop(0.55, 'rgba(0, 0, 0, 0.16)');
+    const gAmbient = sctx.createRadialGradient(c + 3.2, c + 4.2, 10, c + 3.2, c + 4.2, 38);
+    gAmbient.addColorStop(0, 'rgba(0, 0, 0, 0.30)');
+    gAmbient.addColorStop(0.55, 'rgba(0, 0, 0, 0.13)');
     gAmbient.addColorStop(1, 'rgba(0, 0, 0, 0)');
     sctx.fillStyle = gAmbient;
     sctx.beginPath();
-    sctx.arc(c + 3, c + 4, 42, 0, Math.PI * 2);
+    sctx.arc(c + 3.2, c + 4.2, 38, 0, Math.PI * 2);
     sctx.fill();
 
-    const gContact = sctx.createRadialGradient(c + 0.5, c + 1.5, 8, c + 0.5, c + 1.5, 31);
-    gContact.addColorStop(0, 'rgba(0, 0, 0, 0.48)');
-    gContact.addColorStop(0.68, 'rgba(0, 0, 0, 0.22)');
+    const gContact = sctx.createRadialGradient(c + 0.4, c + 1.2, 6, c + 0.4, c + 1.2, 31.2);
+    gContact.addColorStop(0, 'rgba(0, 0, 0, 0.54)');
+    gContact.addColorStop(0.62, 'rgba(0, 0, 0, 0.24)');
     gContact.addColorStop(1, 'rgba(0, 0, 0, 0)');
     sctx.fillStyle = gContact;
     sctx.beginPath();
-    sctx.arc(c + 0.5, c + 1.5, 31, 0, Math.PI * 2);
+    sctx.arc(c + 0.4, c + 1.2, 31.2, 0, Math.PI * 2);
     sctx.fill();
     this.ballShadowSprite = sh;
 
-    // 2. Phenolic clearcoat gloss, curved softbox specular & Fresnel felt-bounce sprite (96x96 -> radius 45)
+    // 2. Phenolic gloss sprite (96x96 -> radius 45) for return tray & subtle clearcoat specular overlay
     const gl = document.createElement('canvas');
     gl.width = 96;
     gl.height = 96;
@@ -94,58 +94,146 @@ export class PoolRenderer {
     gctx.arc(c, c, R, 0, Math.PI * 2);
     gctx.clip();
 
-    // Spherical terminator limb depth shading
     const depthG = gctx.createRadialGradient(c - R * 0.32, c - R * 0.34, R * 0.18, c, c, R);
-    depthG.addColorStop(0, 'rgba(255, 255, 255, 0.16)');
+    depthG.addColorStop(0, 'rgba(255, 255, 255, 0.14)');
     depthG.addColorStop(0.45, 'rgba(255, 255, 255, 0)');
     depthG.addColorStop(0.76, 'rgba(0, 0, 0, 0.10)');
     depthG.addColorStop(0.93, 'rgba(0, 0, 0, 0.44)');
-    depthG.addColorStop(1, 'rgba(0, 0, 0, 0.62)');
+    depthG.addColorStop(1, 'rgba(0, 0, 0, 0.60)');
     gctx.fillStyle = depthG;
     gctx.fillRect(0, 0, 96, 96);
 
-    // Subtle green cloth bounce rim glow on lower-right limb
-    const rimG = gctx.createRadialGradient(c + R * 0.42, c + R * 0.44, R * 0.2, c + R * 0.22, c + R * 0.24, R * 0.85);
-    rimG.addColorStop(0, 'rgba(110, 245, 165, 0.17)');
-    rimG.addColorStop(0.6, 'rgba(110, 245, 165, 0.04)');
-    rimG.addColorStop(1, 'rgba(0, 0, 0, 0)');
-    gctx.fillStyle = rimG;
-    gctx.fillRect(0, 0, 96, 96);
-
-    // Upper-left Fresnel lacquer rim highlight arc
-    gctx.strokeStyle = 'rgba(255, 255, 255, 0.24)';
-    gctx.lineWidth = 2.0;
-    gctx.beginPath();
-    gctx.arc(c, c, R - 1.2, Math.PI * 0.96, Math.PI * 1.56);
-    gctx.stroke();
-
-    // Main curved studio softbox lacquer reflection (no blocky sticker look)
-    const specX = c - R * 0.35;
-    const specY = c - R * 0.38;
-    const specG = gctx.createRadialGradient(specX, specY, 0.5, specX + 2, specY + 2, R * 0.38);
-    specG.addColorStop(0, 'rgba(255, 255, 255, 0.92)');
-    specG.addColorStop(0.32, 'rgba(255, 255, 255, 0.64)');
-    specG.addColorStop(0.68, 'rgba(255, 255, 255, 0.14)');
+    const specX = c - R * 0.34;
+    const specY = c - R * 0.37;
+    const specG = gctx.createRadialGradient(specX, specY, 0.5, specX + 2, specY + 2, R * 0.36);
+    specG.addColorStop(0, 'rgba(255, 255, 255, 0.88)');
+    specG.addColorStop(0.32, 'rgba(255, 255, 255, 0.56)');
+    specG.addColorStop(0.68, 'rgba(255, 255, 255, 0.12)');
     specG.addColorStop(1, 'rgba(255, 255, 255, 0)');
     gctx.save();
     gctx.translate(specX, specY);
     gctx.rotate(-0.62);
-    gctx.scale(1.32, 0.78);
+    gctx.scale(1.30, 0.78);
     gctx.translate(-specX, -specY);
     gctx.fillStyle = specG;
     gctx.beginPath();
-    gctx.arc(specX, specY, R * 0.40, 0, Math.PI * 2);
+    gctx.arc(specX, specY, R * 0.38, 0, Math.PI * 2);
     gctx.fill();
     gctx.restore();
 
-    // Pinpoint crisp specular gleam
-    gctx.fillStyle = 'rgba(255, 255, 255, 0.95)';
+    gctx.fillStyle = 'rgba(255, 255, 255, 0.94)';
     gctx.beginPath();
-    gctx.ellipse(c - R * 0.41, c - R * 0.43, R * 0.095, R * 0.055, -0.62, 0, Math.PI * 2);
+    gctx.ellipse(c - R * 0.40, c - R * 0.42, R * 0.09, R * 0.052, -0.62, 0, Math.PI * 2);
     gctx.fill();
-
     gctx.restore();
     this.ballGlossSprite = gl;
+
+    // Lightweight clearcoat gleam drawn OVER vector numerals so numbers look encased under resin
+    const sp = document.createElement('canvas');
+    sp.width = 96;
+    sp.height = 96;
+    const spCtx = sp.getContext('2d');
+    spCtx.save();
+    spCtx.beginPath();
+    spCtx.arc(c, c, R, 0, Math.PI * 2);
+    spCtx.clip();
+    const topGl = spCtx.createRadialGradient(specX, specY, 0.5, specX, specY, R * 0.30);
+    topGl.addColorStop(0, 'rgba(255, 255, 255, 0.48)');
+    topGl.addColorStop(0.55, 'rgba(255, 255, 255, 0.16)');
+    topGl.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    spCtx.fillStyle = topGl;
+    spCtx.beginPath();
+    spCtx.arc(specX, specY, R * 0.30, 0, Math.PI * 2);
+    spCtx.fill();
+    spCtx.fillStyle = 'rgba(255, 255, 255, 0.58)';
+    spCtx.beginPath();
+    spCtx.ellipse(c - R * 0.39, c - R * 0.41, R * 0.085, R * 0.048, -0.62, 0, Math.PI * 2);
+    spCtx.fill();
+    spCtx.restore();
+    this.ballSpecOverSprite = sp;
+
+    // 3. Precompute 56x56 spherical normal & championship lighting LUT (R_LUT = 26 -> 2px AA safety margin)
+    const S = 56;
+    const H = 28;
+    const RL = 26;
+    const N = S * S;
+    const nxArr = new Float32Array(N);
+    const nyArr = new Float32Array(N);
+    const nzArr = new Float32Array(N);
+    const diffArr = new Float32Array(N);
+    const specArr = new Float32Array(N);
+    const bounceArr = new Float32Array(N);
+    const alphaArr = new Uint8Array(N);
+
+    const lx = -0.34, ly = -0.42, lz = 0.841427;
+    const hLen = Math.hypot(lx, ly, lz + 1);
+    const hx = lx / hLen, hy = ly / hLen, hz = (lz + 1) / hLen;
+
+    for (let py = 0; py < S; py++) {
+      const y = (py + 0.5 - H) / RL;
+      for (let px = 0; px < S; px++) {
+        const x = (px + 0.5 - H) / RL;
+        const idx = py * S + px;
+        const r = Math.hypot(x, y);
+        const aaEdge = 1 + 0.75 / RL;
+        if (r >= aaEdge) {
+          alphaArr[idx] = 0;
+          continue;
+        }
+        const aaInner = 1 - 0.55 / RL;
+        alphaArr[idx] = r <= aaInner
+          ? 255
+          : Math.max(0, Math.min(255, Math.round(((aaEdge - r) / (aaEdge - aaInner)) * 255)));
+
+        const invR = r > 0.998 ? 0.998 / r : 1;
+        const snx = x * invR;
+        const sny = y * invR;
+        const snz = Math.sqrt(Math.max(0.0004, 1 - snx * snx - sny * sny));
+        nxArr[idx] = snx;
+        nyArr[idx] = sny;
+        nzArr[idx] = snz;
+
+        const ndotl = Math.max(0, snx * lx + sny * ly + snz * lz);
+        const ndoth = Math.max(0, snx * hx + sny * hy + snz * hz);
+        const limbAO = 0.44 + 0.56 * Math.pow(snz, 0.34);
+        diffArr[idx] = (0.37 + 0.67 * ndotl + 0.08 * Math.max(0, ndotl + 0.25)) * limbAO;
+        specArr[idx] = (Math.pow(ndoth, 115) * 0.72 + Math.pow(ndoth, 20) * 0.12) * 255;
+        bounceArr[idx] = Math.max(0, 0.30 * sny + 0.14 * snx + 0.22 * (1 - snz)) * 0.21;
+      }
+    }
+    this.ballLut = { S, H, RL, nx: nxArr, ny: nyArr, nz: nzArr, diff: diffArr, spec: specArr, bounce: bounceArr, alpha: alphaArr };
+
+    const parseHex = (hex) => {
+      const clean = (hex || '#ffffff').replace('#', '');
+      const n = parseInt(clean.length === 3 ? clean.replace(/(.)/g, '$1$1') : clean, 16);
+      return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+    };
+    this.ballRgb = {};
+    this.ballCaches = [];
+    for (let id = 0; id <= 15; id++) {
+      const info = BALL_COLORS[id] || BALL_COLORS[0];
+      const baseRgb = parseHex(info.base);
+      // Enrich deep black (8-ball) slightly so spherical light terminator shows depth cleanly
+      if (id === 8) {
+        baseRgb[0] = Math.max(baseRgb[0], 24);
+        baseRgb[1] = Math.max(baseRgb[1], 27);
+        baseRgb[2] = Math.max(baseRgb[2], 35);
+      }
+      this.ballRgb[id] = {
+        rgb: baseRgb,
+        stripe: Boolean(info.stripe),
+      };
+      const cv = document.createElement('canvas');
+      cv.width = S;
+      cv.height = S;
+      const cctx = cv.getContext('2d');
+      this.ballCaches[id] = {
+        canvas: cv,
+        ctx: cctx,
+        imgData: cctx.createImageData(S, S),
+        lastKey: '',
+      };
+    }
   }
 
   setTheme(themeId) {
@@ -1220,14 +1308,14 @@ export class PoolRenderer {
         drawOriginX = cueThrustAnim.impactX ?? cue.x;
         drawOriginY = cueThrustAnim.impactY ?? cue.y;
         const p = cueThrustAnim.progress;
-        const hitFrac = 0.35; // snappy 45ms/130ms acceleration into contact
+        const hitFrac = 0.38;
         if (p <= hitFrac) {
-          const t = Math.pow(p / hitFrac, 2.4);
+          const t = Math.pow(p / hitFrac, 3);
           pullback = cueThrustAnim.startPullback * (1 - t) - 7 * t;
         } else {
           const ft = Math.min(1, (p - hitFrac) / (1 - hitFrac));
-          const easeOut = 1 - Math.pow(1 - ft, 3);
-          pullback = -7 - easeOut * 11;
+          const easeOut = 1 - Math.pow(1 - ft, 2.6);
+          pullback = -7 - easeOut * 13;
           fadeAlpha = 1 - easeOut * 0.92;
         }
       }
@@ -1589,8 +1677,11 @@ export class PoolRenderer {
       ctx.beginPath();
       ctx.arc(CHUTE_X, y, CHUTE_BALL_R * 0.44, 0, Math.PI * 2);
       ctx.fill();
+      ctx.strokeStyle = 'rgba(17, 24, 39, 0.20)';
+      ctx.lineWidth = 0.7;
+      ctx.stroke();
       ctx.fillStyle = '#111827';
-      ctx.font = `800 ${ballId >= 10 ? 7.2 : 8.2}px "Be Vietnam Pro", sans-serif`;
+      ctx.font = `700 ${ballId >= 10 ? 7.2 : 8.2}px "Be Vietnam Pro", sans-serif`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(String(ballId), CHUTE_X, y + 0.4);
@@ -1601,144 +1692,157 @@ export class PoolRenderer {
     }
   }
 
+  _updateBallCache(id, lxX, lxY, lxZ, lyX, lyY, lyZ, poleX, poleY, poleZ, key) {
+    const cache = this.ballCaches[id];
+    if (!cache || cache.lastKey === key) return cache;
+    cache.lastKey = key;
+
+    const lut = this.ballLut;
+    const data = cache.imgData.data;
+    const { rgb, stripe } = this.ballRgb[id];
+    const cr = rgb[0], cg = rgb[1], cb = rgb[2];
+    const ivR = 247, ivG = 243, ivB = 230; // warm phenolic ivory
+    const spR = 212, spG = 34, spB = 38;   // Aramith Pro-Cup crimson spot
+
+    const { S, nx, ny, nz, diff, spec, bounce, alpha } = lut;
+    const total = S * S;
+
+    for (let i = 0; i < total; i++) {
+      const a = alpha[i];
+      const o = i * 4;
+      if (a === 0) {
+        data[o + 3] = 0;
+        continue;
+      }
+
+      const snx = nx[i], sny = ny[i], snz = nz[i];
+      // Transform view-space normal into ball-local space (R^T * n)
+      const locX = snx * lxX + sny * lxY + snz * lxZ;
+      const locY = snx * lyX + sny * lyY + snz * lyZ;
+      const locZ = snx * poleX + sny * poleY + snz * poleZ;
+
+      let ar, ag, ab;
+      if (id === 0) {
+        // Pro-Cup 6 crimson spots aligned along ±X, ±Y, ±Z axes
+        const maxAxis = Math.max(Math.abs(locX), Math.abs(locY), Math.abs(locZ));
+        const spotT = Math.max(0, Math.min(1, (maxAxis - 0.952) / 0.014));
+        ar = ivR + (spR - ivR) * spotT;
+        ag = ivG + (spG - ivG) * spotT;
+        ab = ivB + (spB - ivB) * spotT;
+      } else {
+        if (stripe) {
+          // 3D geodesic equatorial color band (|locY| < 0.535)
+          const stT = Math.max(0, Math.min(1, (0.545 - Math.abs(locY)) / 0.036));
+          ar = ivR + (cr - ivR) * stT;
+          ag = ivG + (cg - ivG) * stT;
+          ab = ivB + (cb - ivB) * stT;
+        } else {
+          ar = cr; ag = cg; ab = cb;
+        }
+        // 3D circular ivory number medallions on ±pole (|locZ| > 0.892) + hairline ink rim
+        const az = Math.abs(locZ);
+        if (az > 0.875) {
+          const discT = Math.max(0, Math.min(1, (az - 0.888) / 0.022));
+          const rimT = Math.max(0, 1 - Math.abs(az - 0.888) / 0.015) * 0.24;
+          ar = ar + (ivR - ar) * discT - ar * rimT;
+          ag = ag + (ivG - ag) * discT - ag * rimT;
+          ab = ab + (ivB - ab) * discT - ab * rimT;
+        }
+      }
+
+      const d = diff[i];
+      const s = spec[i];
+      const bnc = bounce[i];
+      const rOut = Math.min(255, Math.max(0, ar * d + s + 34 * bnc));
+      const gOut = Math.min(255, Math.max(0, ag * d + s + 158 * bnc));
+      const bOut = Math.min(255, Math.max(0, ab * d + s + 94 * bnc));
+
+      data[o] = rOut;
+      data[o + 1] = gOut;
+      data[o + 2] = bOut;
+      data[o + 3] = a;
+    }
+
+    cache.ctx.putImageData(cache.imgData, 0, 0);
+    return cache;
+  }
+
   _drawBall3D(ctx, b, cx, cy, R) {
-    const info = BALL_COLORS[b.id] || BALL_COLORS[0];
-
-    ctx.save();
-    ctx.beginPath();
-    ctx.arc(cx, cy, R, 0, Math.PI * 2);
-    ctx.clip();
-
-    // 1. Deep 3-stop phenolic translucent resin base
-    const resinGrad = ctx.createRadialGradient(
-      cx - R * 0.28, cy - R * 0.30, R * 0.06,
-      cx, cy, R
-    );
-    resinGrad.addColorStop(0, info.hi || info.base);
-    resinGrad.addColorStop(0.52, info.base);
-    resinGrad.addColorStop(1, info.deep || info.base);
-    ctx.fillStyle = resinGrad;
-    ctx.fillRect(cx - R - 1, cy - R - 1, R * 2 + 2, R * 2 + 2);
-
     const w = b.qw, x = b.qx, y = b.qy, z = b.qz;
     const xx = x * x, yy = y * y, zz = z * z;
     const xy = x * y, xz = x * z, yz = y * z;
     const wx = w * x, wy = w * y, wz = w * z;
 
-    const poleX = 2 * (xz + wy);
-    const poleY = 2 * (yz - wx);
-    const poleZ = 1 - 2 * (xx + yy);
-
     const lxX = 1 - 2 * (yy + zz);
     const lxY = 2 * (xy + wz);
+    const lxZ = 2 * (xz - wy);
+
     const lyX = 2 * (xy - wz);
     const lyY = 1 - 2 * (xx + zz);
     const lyZ = 2 * (yz + wx);
 
-    // 2. Smooth 3D ivory stripe caps (9..15)
-    if (info.stripe) {
-      const caps = [
-        [lyX, lyY, lyZ],
-        [-lyX, -lyY, -lyZ],
-      ];
-      for (const [ux, uy, uz] of caps) {
-        if (uz > -0.35) {
-          ctx.save();
-          ctx.translate(cx + ux * R * 0.94, cy + uy * R * 0.94);
-          ctx.rotate(Math.atan2(uy, ux));
-          const rx = R * 0.80 * (0.34 + 0.66 * Math.max(0, uz));
-          const ry = R * 0.82;
-          const capGrad = ctx.createRadialGradient(-rx * 0.2, -ry * 0.2, 0.5, 0, 0, Math.max(rx, ry));
-          capGrad.addColorStop(0, '#fffef7');
-          capGrad.addColorStop(0.65, '#f4efe0');
-          capGrad.addColorStop(1, '#dcd4c0');
-          ctx.fillStyle = capGrad;
-          ctx.beginPath();
-          ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.strokeStyle = 'rgba(0, 0, 0, 0.14)';
-          ctx.lineWidth = 0.7;
-          ctx.stroke();
-          ctx.restore();
-        }
-      }
-    }
+    const poleX = 2 * (xz + wy);
+    const poleY = 2 * (yz - wx);
+    const poleZ = 1 - 2 * (xx + yy);
 
-    // 3. Cue ball Pro-Cup 6 crimson spots OR 3D orthographic number discs (1..15)
-    if (b.id === 0) {
-      const dots = [
-        [poleX, poleY, poleZ],
-        [-poleX, -poleY, -poleZ],
-        [lxX, lxY, 2 * (xz - wy)],
-        [-lxX, -lxY, -2 * (xz - wy)],
-        [lyX, lyY, 2 * (yz + wx)],
-        [-lyX, -lyY, -2 * (yz + wx)],
-      ];
-      for (const [dx, dy, dz] of dots) {
-        if (dz > 0.05) {
-          ctx.save();
-          ctx.translate(cx + dx * R * 0.86, cy + dy * R * 0.86);
-          ctx.rotate(Math.atan2(dy, dx));
-          ctx.scale(Math.max(0.2, dz), 1);
-          ctx.fillStyle = '#d92626';
-          ctx.beginPath();
-          ctx.arc(0, 0, R * 0.155, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.restore();
-        }
-      }
-    } else {
+    const id = Math.max(0, Math.min(15, b.id | 0));
+    const qKey = `${Math.round(w * 2000)},${Math.round(x * 2000)},${Math.round(y * 2000)},${Math.round(z * 2000)}`;
+    const cache = this._updateBallCache(id, lxX, lxY, lxZ, lyX, lyY, lyZ, poleX, poleY, poleZ, qKey);
+
+    const padR = R * (this.ballLut.H / this.ballLut.RL);
+    ctx.drawImage(cache.canvas, cx - padR, cy - padR, padR * 2, padR * 2);
+
+    // Crisp vector numerals 1..15 projected cleanly onto visible ray-mapped ivory pole medallions
+    if (id !== 0) {
       const poles = [
         { px: poleX, py: poleY, pz: poleZ, sign: 1 },
         { px: -poleX, py: -poleY, pz: -poleZ, sign: -1 },
       ];
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, cy, R, 0, Math.PI * 2);
+      ctx.clip();
+
       for (const pl of poles) {
-        if (pl.pz > 0.10) {
+        if (pl.pz > 0.14) {
           ctx.save();
-          const mx = cx + pl.px * R * 0.84;
-          const my = cy + pl.py * R * 0.84;
-          // Right-handed 2x2 tangent projection keeps det === pl.pz > 0 (never mirrors text!)
+          const mx = cx + pl.px * R * 0.965;
+          const my = cy + pl.py * R * 0.965;
           ctx.transform(lxX * pl.sign, lxY * pl.sign, lyX, lyY, mx, my);
-
-          const discR = R * 0.44;
-          const discG = ctx.createRadialGradient(-discR * 0.25, -discR * 0.25, 0.5, 0, 0, discR);
-          discG.addColorStop(0, '#fffef8');
-          discG.addColorStop(0.75, '#f6f1e2');
-          discG.addColorStop(1, '#ded6c0');
-          ctx.fillStyle = discG;
-          ctx.beginPath();
-          ctx.arc(0, 0, discR, 0, Math.PI * 2);
-          ctx.fill();
-
-          ctx.strokeStyle = 'rgba(0, 0, 0, 0.24)';
-          ctx.lineWidth = Math.max(0.6, R * 0.045);
-          ctx.stroke();
-
+          ctx.globalAlpha = Math.min(1, (pl.pz - 0.14) / 0.22);
           ctx.fillStyle = '#111827';
-          const fontPx = b.id >= 10 ? R * 0.53 : R * 0.62;
-          ctx.font = `800 ${fontPx.toFixed(2)}px "Be Vietnam Pro", "Segoe UI", sans-serif`;
+          const fontPx = id >= 10 ? R * 0.50 : R * 0.58;
+          ctx.font = `700 ${fontPx.toFixed(2)}px "Be Vietnam Pro", "Segoe UI", sans-serif`;
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
-          ctx.fillText(String(b.id), 0, b.id === 6 || b.id === 9 ? -R * 0.02 : R * 0.03);
+          ctx.fillText(String(id), 0, id === 6 || id === 9 ? -R * 0.025 : R * 0.02);
 
-          if (b.id === 6 || b.id === 9) {
-            ctx.fillRect(-R * 0.14, R * 0.23, R * 0.28, Math.max(1.1, R * 0.075));
+          if (id === 6 || id === 9) {
+            ctx.fillRect(-R * 0.13, R * 0.21, R * 0.26, Math.max(1.0, R * 0.07));
           }
           ctx.restore();
         }
       }
+
+      // Subtle phenolic resin glint over numerals so numbers look encased under clearcoat
+      const glPad = R * (48 / 45);
+      ctx.drawImage(this.ballSpecOverSprite, cx - glPad, cy - glPad, glPad * 2, glPad * 2);
+
+      // Subtle contact circumference crispness
+      ctx.strokeStyle = 'rgba(0, 0, 0, 0.20)';
+      ctx.lineWidth = 0.75;
+      ctx.beginPath();
+      ctx.arc(cx, cy, R - 0.35, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    } else {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(0, 0, 0, 0.16)';
+      ctx.lineWidth = 0.7;
+      ctx.beginPath();
+      ctx.arc(cx, cy, R - 0.35, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
     }
-
-    // 4. Composite pre-baked phenolic clearcoat gloss & specular reflection OVER whole ball!
-    const glPad = R * (48 / 45);
-    ctx.drawImage(this.ballGlossSprite, cx - glPad, cy - glPad, glPad * 2, glPad * 2);
-
-    ctx.strokeStyle = 'rgba(0, 0, 0, 0.22)';
-    ctx.lineWidth = 0.8;
-    ctx.beginPath();
-    ctx.arc(cx, cy, R - 0.35, 0, Math.PI * 2);
-    ctx.stroke();
-
-    ctx.restore();
   }
 }
