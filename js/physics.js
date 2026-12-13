@@ -428,12 +428,15 @@ export function clampTipOffset(tipX, tipY, maxOffset = MAX_TIP_OFFSET) {
   return { tipX: tipX * s, tipY: tipY * s };
 }
 
-export function applyCueShot(balls, angle, power, tipX = 0, tipY = 0, cueStats = null) {
+export function applyCueShot(balls, angle, power, tipX = 0, tipY = 0, cueStats = null, isBreakShot = false) {
   const cue = getBall(balls, 0);
   if (!cue || cue.pocketed) return;
 
   const p = Math.max(0.02, Math.min(1, power));
-  const maxSpeed = cueStats?.maxShotSpeed ?? MAX_SHOT_SPEED;
+  const baseMax = cueStats?.maxShotSpeed ?? MAX_SHOT_SPEED;
+  const maxSpeed = isBreakShot && cueStats?.breakSpeedMult
+    ? Math.min(2980, baseMax * cueStats.breakSpeedMult)
+    : baseMax;
   const maxOffset = cueStats?.maxTipOffset ?? MAX_TIP_OFFSET;
   const spinMult = cueStats?.spinMult ?? 1.0;
   const squirtRad = cueStats?.squirtRad ?? 0.015;
@@ -1085,7 +1088,7 @@ export function computeAimPreview(balls, angle, isLegalTargetFn = () => true, cu
   const cue = getBall(balls, 0);
   if (!cue || cue.pocketed) return null;
 
-  const maxTargetFrac = Math.min(1 / 3, cueStats?.aimTargetFrac ?? 0.24);
+  const maxTargetFrac = Math.min(0.55, cueStats?.aimTargetFrac ?? 0.24);
   const maxTargetLen = cueStats?.aimTargetLen ?? 134;
   const maxDeflectLen = cueStats?.aimDeflectLen ?? 52;
   const maxRailReflectLen = cueStats?.aimRailReflectLen ?? 58;

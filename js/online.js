@@ -169,6 +169,8 @@ export class OnlineManager {
     this.lastPushChoiceSeqSeen = 0;
     this.lastChatSeqSeen = 0;
     this.shotSeqCounter = 0;
+    this.lastModeSwitchSeqSeen = 0;
+    this.rematchGameType = null;
     this.hostWaitTimer = null;
     this.heartbeatTimer = null;
 
@@ -348,10 +350,12 @@ export class OnlineManager {
     this.lastStateSeqSeen = 0;
     this.lastPushChoiceSeqSeen = 0;
     this.lastChatSeqSeen = 0;
+    this.lastModeSwitchSeqSeen = 0;
     this.shotSeqCounter = 0;
     this.myRematchVoted = false;
     this.oppRematchVoted = false;
     this.rematchSeed = null;
+    this.rematchGameType = null;
   }
 
   async createRoom(opts) {
@@ -403,6 +407,7 @@ export class OnlineManager {
           roomRef.child('minigames/pushOutChoice').remove().catch(() => {}),
           roomRef.child('minigames/chat').remove().catch(() => {}),
           roomRef.child('minigames/rematch').remove().catch(() => {}),
+          roomRef.child('minigames/modeSwitch').remove().catch(() => {}),
         ]);
 
         myPlayerRef = roomRef.child(`players/${this.myId}`);
@@ -783,15 +788,28 @@ export class OnlineManager {
           if (this.cb.onRemoteChat) this.cb.onRemoteChat(msg.data);
         }
         break;
+      case 'modeSwitch':
+        if (msg.data && msg.data.by !== this.myId && msg.data.seq > this.lastModeSwitchSeqSeen) {
+          this.lastModeSwitchSeqSeen = msg.data.seq;
+          if (this.localMeta && (msg.data.gameType === '8ball' || msg.data.gameType === '9ball')) {
+            this.localMeta = { ...this.localMeta, gameType: msg.data.gameType, seed: msg.data.seed || this.localMeta.seed };
+          }
+          if (this.cb.onRemoteModeSwitch) this.cb.onRemoteModeSwitch(msg.data);
+        }
+        break;
       case 'rematch':
         this.oppRematchVoted = Boolean(msg.voted);
         if (msg.seed) this.rematchSeed = msg.seed;
+        if (msg.gameType === '8ball' || msg.gameType === '9ball') {
+          this.rematchGameType = msg.gameType;
+        }
         if (this.cb.onRematchUpdate) {
           this.cb.onRematchUpdate({
             myVoted: this.myRematchVoted,
             opponentVoted: this.oppRematchVoted,
             bothReady: this.myRematchVoted && this.oppRematchVoted && Boolean(this.rematchSeed),
             seed: this.rematchSeed,
+            gameType: this.rematchGameType,
           });
         }
         break;
@@ -925,10 +943,18 @@ export class OnlineManager {
       if (this.cb.onRemoteChat) this.cb.onRemoteChat(val);
     });
 
+    this._listen(mgRef.child('modeSwitch'), 'value', (snap) => {
+      const val = snap.val();
+      if (!isFreshMsg(val)) return;
+      if (val.seq <= this.lastModeSwitchSeqSeen) return;
+      this.lastModeSwitchSeqSeen = val.seq;
+      if (this.cb.onRemoteModeSwitch) this.cb.onRemoteModeSwitch(val);
+    });
+
     this._listen(mgRef.child('rematch'), 'value', (snap) => {
       const val = snap.val();
       if (!val) return;
-      const voterKeys = Object.keys(val).filter((k) => k !== 'seed' && val[k]);
+      const voterKeys = Object.keys(val).filter((k) => k !== 'seed' && k !== 'gameType' && val[k]);
       const bothReady = voterKeys.length >= 2 && Boolean(val.seed);
       if (this.cb.onRematchUpdate) {
         this.cb.onRematchUpdate({
@@ -936,6 +962,7 @@ export class OnlineManager {
           opponentVoted: voterKeys.some((k) => k !== this.myId),
           bothReady,
           seed: val.seed || null,
+          gameType: (val.gameType === '8ball' || val.gameType === '9ball') ? val.gameType : null,
         });
       }
     });
@@ -1049,7 +1076,38 @@ export class OnlineManager {
     this.roomRef?.child('minigames/chat').set(data).catch(() => {});
   }
 
-  async voteRematch(nextSeed) {
+  sendModeSwitch(payload) {
+    if (!this.isConnected) return;
+    this.shotSeqCounter += 1;
+    const gameType = payload?.gameType === '9ball' ? '9ball' : '8ball';
+    const data = {
+      gen: this.matchGen,
+      seq: this.shotSeqCounter,
+      by: this.myId,
+      seat: this.mySeat,
+      gameType,
+      seed: Number(payload?.seed) || Date.now(),
+      ts: Date.now(),
+    };
+    if (this.localMeta) {
+      this.localMeta = { ...this.localMeta, gameType, seed: data.seed };
+    }
+    if (this.publishedRoomPath && this.db) {
+      this.db.ref(this.publishedRoomPath).update({ gameType, updatedAt: this._fbTimestamp() }).catch(() => {});
+    }
+    if (this.transport === 'peerjs') {
+      try { if (this.conn?.open) this.conn.send({ t: 'modeSwitch', data }); } catch {}
+      return;
+    }
+    if (this.roomRef) {
+      this.roomRef.child('meta/gameType').set(gameType).catch(() => {});
+      this.roomRef.child('minigames/modeSwitch').set(data).catch(() => {});
+    }
+  }
+
+  async voteRematch(nextSeed, nextGameType = null) {
+    const cleanGt = (nextGameType === '8ball' || nextGameType === '9ball') ? nextGameType : null;
+    if (cleanGt) this.rematchGameType = cleanGt;
     if (this.transport === 'peerjs') {
       this.myRematchVoted = true;
       if (this.isHost) this.rematchSeed = nextSeed;
@@ -1059,6 +1117,7 @@ export class OnlineManager {
             t: 'rematch',
             voted: true,
             seed: this.isHost ? this.rematchSeed : undefined,
+            gameType: cleanGt || undefined,
           });
         }
       } catch {}
@@ -1068,6 +1127,7 @@ export class OnlineManager {
           opponentVoted: this.oppRematchVoted,
           bothReady: this.myRematchVoted && this.oppRematchVoted && Boolean(this.rematchSeed),
           seed: this.rematchSeed,
+          gameType: this.rematchGameType,
         });
       }
       return;
@@ -1075,6 +1135,9 @@ export class OnlineManager {
 
     if (!this.roomRef) return;
     const remRef = this.roomRef.child('minigames/rematch');
+    if (cleanGt) {
+      await remRef.child('gameType').set(cleanGt);
+    }
     await remRef.child(this.myId).set(true);
     if (this.isHost) {
       await remRef.child('seed').set(nextSeed);
@@ -1085,6 +1148,7 @@ export class OnlineManager {
     this.myRematchVoted = false;
     this.oppRematchVoted = false;
     this.rematchSeed = null;
+    this.rematchGameType = null;
     if (this.transport === 'firebase' && this.roomRef) {
       await this.roomRef.child('minigames/rematch').remove().catch(() => {});
     }

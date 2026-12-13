@@ -3,14 +3,14 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="theme-color" content="#0b0e13" />
+  <meta name="theme-color" content="#070a10" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>8 Ball &amp; 9 Ball Pool — Championship Billiards</title>
+  <title>8 Ball &amp; 9 Ball Pool — High-Tech Billiards Arena</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=3" />
+  <link rel="stylesheet" href="styles.css?v=4" />
   <!-- Firebase v9 compat CDN (Realtime Database) & PeerJS WebRTC P2P -->
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
@@ -19,7 +19,7 @@
 <body>
   <div id="app">
     <!-- =========================================================
-         LOBBY SCREEN
+         LOBBY SCREEN (HIGH-TECH ESPORTS ARENA)
          ========================================================= -->
     <section id="lobby-screen" class="screen lobby-screen">
       <div class="lobby-backdrop" aria-hidden="true"></div>
@@ -28,7 +28,7 @@
         <div class="lobby-profile-group">
           <button id="btn-avatar-cycle" class="avatar-btn" title="Đổi ảnh đại diện" type="button"></button>
           <div class="profile-meta">
-            <label class="profile-label" for="input-player-name">Cơ thủ</label>
+            <label class="profile-label" for="input-player-name">Hồ sơ cơ thủ</label>
             <input id="input-player-name" class="name-input" type="text" maxlength="16" value="Cơ Thủ 1" aria-label="Tên người chơi" />
           </div>
           <div class="coin-pill" title="Điểm tích lũy">
@@ -40,18 +40,21 @@
         <div class="lobby-brand-center">
           <span id="lobby-brand-ball" class="lobby-brand-ball" aria-hidden="true"></span>
           <div class="lobby-brand-text">
-            <h1 class="lobby-title">Championship Pool</h1>
-            <span class="lobby-subtitle">8-Ball &amp; 9-Ball Billiards</span>
+            <h1 class="lobby-title">PRECISION ARENA</h1>
+            <span class="lobby-subtitle">PRO 8-BALL &amp; 9-BALL TELEMETRY</span>
           </div>
         </div>
 
         <div class="lobby-top-actions">
-          <button id="btn-fullscreen" class="icon-btn" title="Toàn màn hình" type="button">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg>
+          <button id="btn-fullscreen" class="icon-btn" title="Toàn màn hình (F)" type="button">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M4 9V5h4M20 9V5h-4M4 15v4h4M20 15v4h-4" />
+              <rect x="9" y="9" width="6" height="6" rx="1" fill="currentColor" fill-opacity="0.22" stroke="none" />
+            </svg>
             <span class="hide-sm">Toàn màn hình</span>
           </button>
           <button id="btn-lobby-sound" class="icon-btn icon-only" title="Bật / Tắt âm thanh" type="button" aria-label="Âm thanh">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5L6 9H3v6h3l5 4V5z" fill="currentColor" fill-opacity="0.2"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.8 5.2a9.5 9.5 0 0 1 0 13.6"/></svg>
           </button>
         </div>
       </header>
@@ -61,7 +64,7 @@
         <aside class="lobby-setup-col">
           <section class="parlor-panel">
             <div class="panel-header">
-              <span class="panel-title">Thể thức &amp; Bàn đấu</span>
+              <span class="panel-title">Cấu hình trận đấu</span>
               <div class="rule-tabs" role="tablist">
                 <button id="tab-8ball" class="rule-tab active" data-gametype="8ball" type="button">
                   <span id="tab-8ball-icon" class="tab-ball-svg"></span>
@@ -119,16 +122,22 @@
           <section class="parlor-panel cue-summary-panel">
             <div class="cue-summary-head">
               <div>
-                <div class="cue-summary-kicker">Cơ đang chọn</div>
-                <div id="lobby-cue-name" class="cue-summary-title">Gỗ Maple Cổ Điển</div>
+                <div class="cue-summary-kicker">Cơ thi đấu đang trang bị</div>
+                <div id="lobby-cue-name" class="cue-summary-title">Carbon Core MK-I</div>
               </div>
               <button id="btn-open-cue-gallery" class="btn btn-brass" type="button">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="20" x2="20" y2="4"/><circle cx="19" cy="5" r="1.5"/></svg>
-                <span>Kho Cơ</span>
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polygon points="12,2 21,7 21,17 12,22 3,17 3,7" fill="currentColor" fill-opacity="0.18"/>
+                  <line x1="7" y1="17" x2="17" y2="7"/>
+                </svg>
+                <span>Kho Cơ Pro</span>
               </button>
             </div>
             <div id="lobby-cue-preview" class="cue-svg-strip"></div>
-            <div id="lobby-cue-mini-stats" class="cue-mini-stats">Lực 6 • Ngắm 5 • Xoáy 6 • 30s</div>
+            <div class="cue-summary-foot">
+              <div id="lobby-cue-mini-stats" class="cue-mini-stats">Lực 5 • Ngắm 5 • Xoáy 5 • 32s</div>
+              <div id="lobby-cue-ability" class="cue-ability-pill">CÂN BẰNG — Khung Carbon</div>
+            </div>
           </section>
         </aside>
 
@@ -142,46 +151,63 @@
           <div class="lobby-modes-grid">
             <button id="btn-play-online" class="mode-card mode-card-primary" type="button">
               <div class="mode-card-top">
-                <span class="mode-icon-box mode-icon-emerald">
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+                <span class="mode-icon-box mode-icon-cyan">
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <circle cx="12" cy="12" r="9" fill="currentColor" fill-opacity="0.14"/>
+                    <ellipse cx="12" cy="12" rx="4" ry="9"/>
+                    <path d="M3.5 9.5h17M3.5 14.5h17"/>
+                    <circle cx="17.5" cy="6.5" r="2" fill="#22d3ee" stroke="none"/>
+                  </svg>
                 </span>
-                <span class="mode-tag mode-tag-emerald">Trực tuyến</span>
+                <span class="mode-tag mode-tag-cyan">ONLINE P2P</span>
               </div>
               <div class="mode-name">2 Người Online</div>
-              <div class="mode-desc">Mở phòng tự hiện danh sách chờ hoặc vào thẳng bàn bạn bè không cần nhập mã</div>
+              <div class="mode-desc">Phòng tự hiện danh sách chờ, vào bàn 1 chạm và chuyển đổi linh hoạt giữa 8 Bi &amp; 9 Bi ngay trong trận</div>
             </button>
 
             <button id="btn-play-local" class="mode-card" type="button">
               <div class="mode-card-top">
-                <span class="mode-icon-box">
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                <span class="mode-icon-box mode-icon-emerald">
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <polygon points="8,3 14,7 14,15 8,19 2,15 2,7" fill="currentColor" fill-opacity="0.16"/>
+                    <polygon points="16,5 22,9 22,17 16,21 10,17 10,9" fill="currentColor" fill-opacity="0.12"/>
+                  </svg>
                 </span>
-                <span class="mode-tag">Đối kháng</span>
+                <span class="mode-tag">VERSUS 2P</span>
               </div>
               <div class="mode-name">2 Người Chung Máy</div>
-              <div class="mode-desc">Luân phiên đánh đối đầu trực tiếp hai người ngay trên cùng màn hình</div>
+              <div class="mode-desc">Luân phiên đối kháng hai cơ thủ ngay trên cùng màn hình với vật lý chuẩn xác</div>
             </button>
 
             <button id="btn-play-bot" class="mode-card" type="button">
               <div class="mode-card-top">
-                <span class="mode-icon-box">
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="12" x="3" y="8" rx="2"/><path d="M12 8V4H8"/><path d="M2 14h2"/><path d="M20 14h2"/><path d="M15 13v2"/><path d="M9 13v2"/></svg>
+                <span class="mode-icon-box mode-icon-amber">
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <polygon points="12,3 20,7.5 20,16.5 12,21 4,16.5 4,7.5" fill="currentColor" fill-opacity="0.16"/>
+                    <rect x="8.5" y="9" width="7" height="6" rx="1.5"/>
+                    <path d="M12 3v3M12 18v3M4 12h3M17 12h3"/>
+                  </svg>
                 </span>
-                <span class="mode-tag">Solo AI</span>
+                <span class="mode-tag">NEURAL AI</span>
               </div>
               <div class="mode-name">Đấu Với Bot AI</div>
-              <div class="mode-desc">3 cấp độ Dễ, Vừa và Cao Thủ dọn bàn với tính toán góc lỗ thực tế</div>
+              <div class="mode-desc">3 cấp độ Dễ, Vừa và Cao Thủ dọn bàn với tính toán góc lỗ và điều bi thực tế</div>
             </button>
 
             <button id="btn-play-practice" class="mode-card" type="button">
               <div class="mode-card-top">
-                <span class="mode-icon-box">
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>
+                <span class="mode-icon-box mode-icon-purple">
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <circle cx="12" cy="12" r="9" fill="currentColor" fill-opacity="0.12"/>
+                    <circle cx="12" cy="12" r="4.5"/>
+                    <path d="M12 2v4M12 18v4M2 12h4M18 12h4"/>
+                    <circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/>
+                  </svg>
                 </span>
-                <span class="mode-tag">Tự do</span>
+                <span class="mode-tag">FREE LAB</span>
               </div>
               <div class="mode-name">Tự Luyện Tập</div>
-              <div class="mode-desc">Luyện trô, cu-lê, ép phê và phá bi không giới hạn thời gian lượt</div>
+              <div class="mode-desc">Thử lực phá bi, xoáy ép phê, tia ngắm quang học và radar băng không giới hạn giờ</div>
             </button>
           </div>
         </section>
@@ -194,8 +220,12 @@
     <section id="game-screen" class="screen game-screen hidden">
       <header class="hud-bar">
         <div class="hud-left-btn-wrap">
-          <button id="btn-hud-menu" class="hud-icon-btn" title="Tùy chọn trận đấu" type="button" aria-label="Menu">
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></svg>
+          <button id="btn-hud-menu" class="hud-icon-btn" title="Tùy chọn &amp; Đổi thể thức" type="button" aria-label="Menu">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+              <rect x="3" y="4" width="18" height="3.5" rx="1.5" fill="currentColor" fill-opacity="0.22"/>
+              <line x1="3" y1="12" x2="21" y2="12"/>
+              <line x1="3" y1="18.5" x2="15" y2="18.5"/>
+            </svg>
           </button>
         </div>
 
@@ -237,7 +267,10 @@
 
         <div class="hud-right-tools">
           <button id="btn-hud-fullscreen" class="hud-icon-btn" title="Toàn màn hình (F)" type="button" aria-label="Toàn màn hình">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M4 9V5h4M20 9V5h-4M4 15v4h4M20 15v4h-4"/>
+              <rect x="9" y="9" width="6" height="6" rx="1" fill="currentColor" fill-opacity="0.22" stroke="none"/>
+            </svg>
           </button>
           <button id="btn-spin-picker" class="spin-cue-btn" title="Chỉnh điểm tiếp xúc bi cái (Xoáy)" type="button" aria-label="Xoáy bi cái">
             <span class="spin-cue-ball">
@@ -277,12 +310,12 @@
     </section>
 
     <!-- =========================================================
-         CUE GALLERY MODAL
+         CUE GALLERY MODAL (SPECIALIST CUES + REAL ABILITIES)
          ========================================================= -->
     <div id="cue-modal" class="modal-backdrop hidden">
       <div class="modal-card modal-wide">
         <div class="modal-head">
-          <h2>Kho Cơ &amp; Chỉ Số</h2>
+          <h2>Kho Cơ Chuyên Biệt &amp; Năng Lực</h2>
           <button id="btn-close-cue" class="close-btn" type="button" aria-label="Đóng">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
           </button>
@@ -290,7 +323,7 @@
 
         <div class="secret-unlock-box">
           <div class="secret-box-head">
-            <span class="secret-box-title">Cơ Kỳ Lân BopBop (10/10 Toàn Chỉ Số)</span>
+            <span class="secret-box-title">Hyperion BopBop Ω (10/10 Toàn Năng Tối Thượng)</span>
             <span id="secret-status-tag" class="secret-status-tag">Chưa mở khóa</span>
           </div>
           <div id="secret-input-row" class="secret-input-row">
@@ -300,17 +333,26 @@
           <div id="cue-pass-msg" class="cue-pass-msg hidden"></div>
         </div>
 
+        <div id="cue-filter-tabs" class="cue-filter-tabs">
+          <button class="filter-chip active" data-cue-cat="all" type="button">Tất cả</button>
+          <button class="filter-chip" data-cue-cat="power" type="button">Full Lực</button>
+          <button class="filter-chip" data-cue-cat="aim" type="button">Tia Ngắm Dài</button>
+          <button class="filter-chip" data-cue-cat="time" type="button">Nhiều Thời Gian</button>
+          <button class="filter-chip" data-cue-cat="spin" type="button">Full Xoáy</button>
+          <button class="filter-chip" data-cue-cat="special" type="button">Đặc Biệt</button>
+        </div>
+
         <div id="cue-gallery-list" class="cue-gallery-grid"></div>
       </div>
     </div>
 
     <!-- =========================================================
-         ONLINE MODAL
+         ONLINE MODAL (WITH 8-BALL / 9-BALL SELECTOR)
          ========================================================= -->
     <div id="online-modal" class="modal-backdrop hidden">
       <div class="modal-card modal-online">
         <div class="modal-head">
-          <h2>Chơi 2 Người Online</h2>
+          <h2>Phòng Đấu 2 Người Online</h2>
           <button id="btn-close-online" class="close-btn" type="button" aria-label="Đóng">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
           </button>
@@ -320,9 +362,18 @@
         <div id="online-error-box" class="online-error-box hidden"></div>
 
         <div class="online-block">
-          <div class="online-block-label">Tên hiển thị của bạn</div>
+          <div class="online-block-label">Tên hiển thị &amp; Thể thức phòng tạo</div>
           <div class="online-row">
             <input id="input-online-name" class="code-input online-name-input" type="text" maxlength="16" placeholder="Nhập tên của bạn..." />
+            <div class="seg-group">
+              <button class="seg-btn active" data-online-gametype="8ball" type="button">8 Bi</button>
+              <button class="seg-btn" data-online-gametype="9ball" type="button">9 Bi</button>
+            </div>
+            <div class="seg-group">
+              <button class="seg-btn active" data-online-bestof="1" type="button">1V</button>
+              <button class="seg-btn" data-online-bestof="3" type="button">C2</button>
+              <button class="seg-btn" data-online-bestof="5" type="button">C3</button>
+            </div>
           </div>
         </div>
 
@@ -337,9 +388,9 @@
         </div>
 
         <div class="online-block">
-          <div class="online-block-label">Tạo phòng mới (Tự hiện cho bạn bè)</div>
+          <div class="online-block-label">Tạo phòng mới (Tự hiện cho đối thủ)</div>
           <div class="online-row">
-            <input id="input-host-code" class="code-input" type="text" maxlength="12" placeholder="VD: BAN88" />
+            <input id="input-host-code" class="code-input" type="text" maxlength="12" placeholder="VD: BIDA-88" />
             <button id="btn-random-code" class="btn btn-ghost" type="button">Mã ngẫu nhiên</button>
             <button id="btn-create-room" class="btn btn-green" type="button">Mở Phòng</button>
           </div>
@@ -408,12 +459,12 @@
     </div>
 
     <!-- =========================================================
-         IN-GAME MENU MODAL
+         IN-GAME MENU MODAL (INCLUDES LIVE 8-BALL <-> 9-BALL SWITCH)
          ========================================================= -->
     <div id="menu-modal" class="modal-backdrop hidden">
       <div class="modal-card">
         <div class="modal-head">
-          <h2>Cài Đặt Trận Đấu</h2>
+          <h2>Điều Khiển Trận Đấu</h2>
           <button id="btn-close-menu" class="close-btn" type="button" aria-label="Đóng">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
           </button>
@@ -422,21 +473,30 @@
         <div id="online-connection-banner" class="online-conn-banner hidden">Online • Đang kết nối</div>
 
         <div class="menu-section">
+          <div class="menu-section-title">Chuyển Thể Thức Trực Tiếp (Đồng Bộ Hai Máy)</div>
+          <div class="mode-switch-row">
+            <button id="btn-switch-8ball" class="mini-pill active" type="button">Chuyển sang 8 Bi</button>
+            <button id="btn-switch-9ball" class="mini-pill" type="button">Chuyển sang 9 Bi</button>
+          </div>
+        </div>
+
+        <div class="menu-section">
           <div class="menu-section-title">Cơ Đang Trang Bị</div>
           <div id="menu-cue-preview" class="cue-svg-strip"></div>
-          <button id="btn-menu-cue-gallery" class="btn btn-brass" style="width:100%;" type="button">Đổi Cơ / Xem Chỉ Số</button>
+          <div id="menu-cue-ability" class="menu-cue-ability">Khung Carbon Cân Bằng</div>
+          <button id="btn-menu-cue-gallery" class="btn btn-brass" style="width:100%;" type="button">Mở Kho Cơ / Đổi Năng Lực</button>
         </div>
 
         <div class="menu-section">
           <div class="menu-section-title">Tiện Ích Trận Đấu</div>
           <div class="menu-toggles">
             <button id="btn-quick-chat" class="mini-pill" type="button">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" fill="currentColor" fill-opacity="0.16"/></svg>
               <span>Trò chuyện</span>
             </button>
             <button id="btn-hud-sound" class="mini-pill active" type="button">Âm thanh: Bật</button>
             <button id="btn-cue-ingame" class="mini-pill" type="button">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="20" x2="20" y2="4"/><circle cx="19" cy="5" r="1.5"/></svg>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12,2 21,7 21,17 12,22 3,17 3,7" fill="currentColor" fill-opacity="0.18"/></svg>
               <span>Kho cơ</span>
             </button>
           </div>
@@ -464,7 +524,7 @@
     </div>
 
     <!-- =========================================================
-         RESULT MODAL
+         RESULT MODAL (WITH NEXT-RACK 8-BALL / 9-BALL SWITCH)
          ========================================================= -->
     <div id="result-modal" class="modal-backdrop hidden">
       <div class="modal-card modal-compact result-card">
@@ -473,6 +533,10 @@
         <p id="result-desc" class="result-desc">Tuyệt vời</p>
         <div id="result-score-pill" class="result-score-pill">1 - 0</div>
         <div id="result-rematch-status" class="result-rematch-status hidden">Đối thủ đã sẵn sàng</div>
+        <div class="result-mode-row">
+          <button id="btn-result-8ball" class="mini-pill active" type="button">Ván tới: 8 Bi</button>
+          <button id="btn-result-9ball" class="mini-pill" type="button">Ván tới: 9 Bi</button>
+        </div>
         <div class="result-actions">
           <button id="btn-result-lobby" class="btn btn-ghost" type="button">Về Sảnh</button>
           <button id="btn-next-rack" class="btn btn-green" type="button">Ván Tiếp Theo</button>
@@ -484,7 +548,10 @@
     <div id="portrait-overlay" class="portrait-overlay">
       <div class="portrait-box">
         <div class="portrait-icon-svg" aria-hidden="true">
-          <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="20" x="5" y="2" rx="2"/><path d="M12 18h.01"/></svg>
+          <svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <rect width="14" height="20" x="5" y="2" rx="2.5" fill="currentColor" fill-opacity="0.14"/>
+            <path d="M9 6h6M12 18h.01"/>
+          </svg>
         </div>
         <h2>Xoay ngang điện thoại</h2>
         <p>Xoay ngang màn hình để ngắm chuẩn hơn và hiển thị trọn vẹn bàn bida.</p>
@@ -493,6 +560,6 @@
     </div>
   </div>
 
-  <script type="module" src="js/main.js?v=3"></script>
+  <script type="module" src="js/main.js?v=4"></script>
 </body>
 </html>

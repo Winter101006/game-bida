@@ -16,6 +16,7 @@ import {
   BALL_COLORS,
   TABLE_THEMES,
   CUE_SKINS,
+  resolveCueSkinId,
 } from './constants.js';
 import { getBall, isValidCueBallPosition } from './physics.js';
 import { getLowestBallId } from './rules.js';
@@ -1381,11 +1382,18 @@ export class PoolRenderer {
     const cy = oy + cue.y;
     const gx = ox + preview.ghostX;
     const gy = oy + preview.ghostY;
-    const isBopBop = cueSkinId === 'bopbopSupreme';
+    const resolvedId = resolveCueSkinId(cueSkinId);
+    const isBopBop = resolvedId === 'bopbopSupreme';
+    const isLaser = resolvedId === 'laserSniper';
+    const isPrism = resolvedId === 'bankPhantom';
+    const isDragon = resolvedId === 'royalDragon';
+    const isTitan = resolvedId === 'titanBreaker';
     const mobileBoost = Math.max(1.0, Math.min(2.15, 0.94 / Math.max(0.35, this.scale)));
 
     const strokeGlassLine = (drawPath, width, color) => {
-      ctx.strokeStyle = isBopBop ? 'rgba(59, 7, 100, 0.84)' : 'rgba(0, 0, 0, 0.82)';
+      ctx.strokeStyle = isBopBop
+        ? 'rgba(49, 10, 92, 0.85)'
+        : (isLaser ? 'rgba(8, 51, 68, 0.85)' : 'rgba(0, 0, 0, 0.84)');
       ctx.lineWidth = width + 2.8 * mobileBoost;
       drawPath();
       ctx.stroke();
@@ -1395,7 +1403,9 @@ export class PoolRenderer {
       ctx.stroke();
     };
 
-    const coreColor = isBopBop ? `hsl(${(nowMs * 0.08) % 360}, 95%, 86%)` : 'rgba(255, 255, 255, 0.98)';
+    const coreColor = isBopBop
+      ? `hsl(${(nowMs * 0.09) % 360}, 94%, 82%)`
+      : (isLaser ? 'rgba(103, 232, 249, 0.98)' : (isDragon ? 'rgba(253, 224, 71, 0.96)' : (isTitan ? 'rgba(253, 186, 116, 0.96)' : 'rgba(248, 250, 252, 0.98)')));
 
     ctx.save();
     ctx.lineCap = 'round';
@@ -1426,8 +1436,18 @@ export class PoolRenderer {
       ctx.beginPath(); ctx.arc(gx, gy, BALL_R, 0, Math.PI * 2);
     }, 2.8 * mobileBoost, coreColor);
 
-    ctx.fillStyle = coreColor;
-    ctx.beginPath(); ctx.arc(gx, gy, 3.0 * Math.min(1.5, mobileBoost), 0, Math.PI * 2); ctx.fill();
+    if (isLaser || isBopBop) {
+      ctx.strokeStyle = coreColor;
+      ctx.lineWidth = 1.4 * mobileBoost;
+      const cr = BALL_R * 0.45;
+      ctx.beginPath();
+      ctx.moveTo(gx - cr, gy); ctx.lineTo(gx + cr, gy);
+      ctx.moveTo(gx, gy - cr); ctx.lineTo(gx, gy + cr);
+      ctx.stroke();
+    } else {
+      ctx.fillStyle = coreColor;
+      ctx.beginPath(); ctx.arc(gx, gy, 3.0 * Math.min(1.5, mobileBoost), 0, Math.PI * 2); ctx.fill();
+    }
 
     if (preview.hitBallId !== null && preview.targetEnd) {
       strokeGlassLine(() => {
@@ -1441,21 +1461,36 @@ export class PoolRenderer {
           ctx.beginPath();
           ctx.moveTo(gx, gy);
           ctx.lineTo(ox + preview.cueDeflectEnd.x, oy + preview.cueDeflectEnd.y);
-        }, 2.4 * mobileBoost, 'rgba(255, 255, 255, 0.92)');
+        }, 2.4 * mobileBoost, isLaser ? 'rgba(165, 243, 252, 0.94)' : 'rgba(255, 255, 255, 0.92)');
       }
     } else if (preview.railReflectEnd) {
-      ctx.setLineDash([8 * mobileBoost, 6 * mobileBoost]);
+      const bankColor = isPrism ? 'rgba(196, 181, 253, 0.98)' : (isBopBop ? coreColor : coreColor);
+      ctx.setLineDash([8 * mobileBoost, 5.5 * mobileBoost]);
       strokeGlassLine(() => {
         ctx.beginPath();
         ctx.moveTo(gx, gy);
         ctx.lineTo(ox + preview.railReflectEnd.x, oy + preview.railReflectEnd.y);
-      }, 2.4 * mobileBoost, coreColor);
+      }, (isPrism ? 3.0 : 2.4) * mobileBoost, bankColor);
+      if (isPrism || isBopBop) {
+        ctx.setLineDash([]);
+        ctx.fillStyle = bankColor;
+        const ex = ox + preview.railReflectEnd.x;
+        const ey = oy + preview.railReflectEnd.y;
+        ctx.beginPath();
+        ctx.moveTo(ex, ey - 4.5 * mobileBoost);
+        ctx.lineTo(ex + 4.5 * mobileBoost, ey);
+        ctx.lineTo(ex, ey + 4.5 * mobileBoost);
+        ctx.lineTo(ex - 4.5 * mobileBoost, ey);
+        ctx.closePath();
+        ctx.fill();
+      }
     }
     ctx.restore();
   }
 
   _drawCueStick(ctx, cx, cy, angle, pullbackPx, skinId, nowMs = 0) {
-    const skin = CUE_SKINS[skinId] || CUE_SKINS.classicMaple;
+    const resolvedId = resolveCueSkinId(skinId);
+    const skin = CUE_SKINS[resolvedId] || CUE_SKINS.classicMaple;
     const motif = skin.motif || 'classic';
     const tipGap = BALL_R + 7 + pullbackPx;
     const cueLen = 438;
@@ -1464,10 +1499,25 @@ export class PoolRenderer {
     ctx.translate(cx, cy);
     ctx.rotate(angle + Math.PI);
 
+    // Subtle energy charge glow near tip when pulling back cue
+    if (pullbackPx > 6) {
+      const glowAlpha = Math.min(0.45, (pullbackPx / 96) * 0.42);
+      const gg = ctx.createRadialGradient(tipGap + 4, 0, 1, tipGap + 4, 0, 18);
+      gg.addColorStop(0, skin.fxColor || '#38bdf8');
+      gg.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.save();
+      ctx.globalAlpha = glowAlpha;
+      ctx.fillStyle = gg;
+      ctx.beginPath();
+      ctx.arc(tipGap + 4, 0, 18, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
     // Directional felt shadow
     ctx.save();
     ctx.translate(0, 7.5);
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.30)';
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.32)';
     ctx.beginPath();
     ctx.moveTo(tipGap, -2.5);
     ctx.lineTo(tipGap + cueLen, -6.6);
@@ -1477,84 +1527,94 @@ export class PoolRenderer {
     ctx.fill();
     ctx.restore();
 
-    // Chalk tip + fiber pad + white ferrule
-    ctx.fillStyle = skin.tipColor || '#2563eb';
+    // Multi-layer chalked leather tip + carbon fiber pad + gleaming ferrule
+    ctx.fillStyle = skin.tipColor || '#0284c7';
     ctx.fillRect(tipGap, -2.7, 5.5, 5.4);
-    ctx.fillStyle = '#111827';
-    ctx.fillRect(tipGap + 5.5, -2.7, 1.5, 5.4);
+    ctx.fillStyle = '#090d16';
+    ctx.fillRect(tipGap + 5.5, -2.7, 1.8, 5.4);
     ctx.fillStyle = '#f8fafc';
-    ctx.fillRect(tipGap + 7, -2.8, 9, 5.6);
+    ctx.fillRect(tipGap + 7.3, -2.8, 9.2, 5.6);
 
-    // Tapered shaft
+    // Precision tapered carbon / hardwood shaft
     ctx.fillStyle = skin.shaft;
     ctx.beginPath();
-    ctx.moveTo(tipGap + 16, -2.8);
+    ctx.moveTo(tipGap + 16.5, -2.8);
     ctx.lineTo(tipGap + 185, -4.4);
     ctx.lineTo(tipGap + 185, 4.4);
-    ctx.lineTo(tipGap + 16, 2.8);
+    ctx.lineTo(tipGap + 16.5, 2.8);
     ctx.closePath();
     ctx.fill();
 
-    // Chrome joint collar
+    // CNC triple-ring metallic joint collar
     ctx.fillStyle = '#cbd5e1';
-    ctx.fillRect(tipGap + 185, -4.5, 7, 9);
+    ctx.fillRect(tipGap + 185, -4.5, 3, 9);
+    ctx.fillStyle = skin.ring || '#38bdf8';
+    ctx.fillRect(tipGap + 188, -4.6, 3, 9.2);
+    ctx.fillStyle = '#94a3b8';
+    ctx.fillRect(tipGap + 191, -4.5, 3, 9);
 
-    // Forearm fill (iridescent rainbow for secret bopbopSupreme!)
+    // Forearm fill (iridescent prism spectrum for secret BopBop Supreme!)
     if (motif === 'bopbop') {
-      const rg = ctx.createLinearGradient(tipGap + 192, 0, tipGap + 278, 0);
-      rg.addColorStop(0, '#f472b6');
-      rg.addColorStop(0.35, '#fde047');
-      rg.addColorStop(0.7, '#34d399');
-      rg.addColorStop(1, '#60a5fa');
+      const rg = ctx.createLinearGradient(tipGap + 194, 0, tipGap + 280, 0);
+      rg.addColorStop(0, '#ec4899');
+      rg.addColorStop(0.35, '#facc15');
+      rg.addColorStop(0.68, '#22d3ee');
+      rg.addColorStop(1, '#a855f7');
       ctx.fillStyle = rg;
     } else {
       ctx.fillStyle = skin.forearm;
     }
     ctx.beginPath();
-    ctx.moveTo(tipGap + 192, -4.5);
-    ctx.lineTo(tipGap + 278, -5.2);
-    ctx.lineTo(tipGap + 278, 5.2);
-    ctx.lineTo(tipGap + 192, 4.5);
+    ctx.moveTo(tipGap + 194, -4.5);
+    ctx.lineTo(tipGap + 280, -5.3);
+    ctx.lineTo(tipGap + 280, 5.3);
+    ctx.lineTo(tipGap + 194, 4.5);
     ctx.closePath();
     ctx.fill();
 
-    // Cute Motif Artwork along the Forearm & Butt
-    this._drawCueMotifDetails(ctx, tipGap, motif, skin, nowMs);
-
-    // Trim ring 1
+    // Double metallic inlay ring 1
     ctx.fillStyle = skin.ring;
-    ctx.fillRect(tipGap + 278, -5.3, 6, 10.6);
+    ctx.fillRect(tipGap + 280, -5.3, 3.5, 10.6);
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(tipGap + 283.5, -5.3, 2, 10.6);
+    ctx.fillStyle = skin.ring;
+    ctx.fillRect(tipGap + 285.5, -5.4, 2.5, 10.8);
 
-    // Grip wrap
+    // Ergonomic grip wrap
     ctx.fillStyle = skin.wrap;
     ctx.beginPath();
-    ctx.moveTo(tipGap + 284, -5.3);
+    ctx.moveTo(tipGap + 288, -5.4);
     ctx.lineTo(tipGap + 382, -6.1);
     ctx.lineTo(tipGap + 382, 6.1);
-    ctx.lineTo(tipGap + 284, 5.3);
+    ctx.lineTo(tipGap + 288, 5.4);
     ctx.closePath();
     ctx.fill();
 
-    // Trim ring 2 + butt sleeve
+    // Fine CNC joint collar 2 + butt sleeve
     ctx.fillStyle = skin.ring;
-    ctx.fillRect(tipGap + 382, -6.1, 5, 12.2);
+    ctx.fillRect(tipGap + 382, -6.1, 3.5, 12.2);
+    ctx.fillStyle = '#cbd5e1';
+    ctx.fillRect(tipGap + 385.5, -6.1, 2, 12.2);
 
     ctx.fillStyle = skin.butt;
     ctx.beginPath();
-    ctx.moveTo(tipGap + 387, -6.1);
+    ctx.moveTo(tipGap + 387.5, -6.1);
     ctx.lineTo(tipGap + cueLen, -6.6);
     ctx.lineTo(tipGap + cueLen, 6.6);
-    ctx.lineTo(tipGap + 387, 6.1);
+    ctx.lineTo(tipGap + 387.5, 6.1);
     ctx.closePath();
     ctx.fill();
 
+    // Bespoke CNC & Energy Conduit Artwork along Shaft, Forearm & Wrap
+    this._drawCueMotifDetails(ctx, tipGap, motif, skin, nowMs);
+
     // Rubber bumper
-    ctx.fillStyle = '#0f1117';
+    ctx.fillStyle = '#090d16';
     ctx.fillRect(tipGap + cueLen, -5.8, 6.5, 11.6);
 
     // Cylindrical specular highlight
     const sheen = ctx.createLinearGradient(0, -6.5, 0, 6.5);
-    sheen.addColorStop(0, 'rgba(255,255,255,0.46)');
+    sheen.addColorStop(0, 'rgba(255,255,255,0.48)');
     sheen.addColorStop(0.42, 'rgba(255,255,255,0.06)');
     sheen.addColorStop(1, 'rgba(0,0,0,0.34)');
     ctx.fillStyle = sheen;
@@ -1570,64 +1630,127 @@ export class PoolRenderer {
   }
 
   _drawCueMotifDetails(ctx, tipGap, motif, skin, nowMs) {
-    if (motif === 'kitty') {
-      // Cute paw prints & heart inlay
-      ctx.fillStyle = '#ffffff';
-      for (const px of [tipGap + 218, tipGap + 252]) {
-        ctx.beginPath(); ctx.arc(px, 0, 2.1, 0, Math.PI * 2); ctx.fill();
-        ctx.beginPath(); ctx.arc(px - 2.6, -2.2, 0.9, 0, Math.PI * 2); ctx.fill();
-        ctx.beginPath(); ctx.arc(px, -3, 0.9, 0, Math.PI * 2); ctx.fill();
-        ctx.beginPath(); ctx.arc(px + 2.6, -2.2, 0.9, 0, Math.PI * 2); ctx.fill();
+    if (motif === 'classic') {
+      ctx.strokeStyle = skin.ring || '#38bdf8';
+      ctx.lineWidth = 1.0;
+      for (const px of [tipGap + 220, tipGap + 256]) {
+        ctx.beginPath();
+        ctx.moveTo(px - 8, 0); ctx.lineTo(px, -3.2); ctx.lineTo(px + 8, 0); ctx.lineTo(px, 3.2);
+        ctx.closePath(); ctx.stroke();
       }
-      ctx.fillStyle = '#fbcfe8';
-      ctx.fillRect(tipGap + 318, -5.5, 5, 11);
-      ctx.fillRect(tipGap + 345, -5.8, 5, 11.6);
-    } else if (motif === 'sakura') {
-      for (const px of [tipGap + 224, tipGap + 258]) {
-        for (let k = 0; k < 5; k++) {
-          const a = (k / 5) * Math.PI * 2;
-          ctx.fillStyle = '#ffffff';
-          ctx.beginPath(); ctx.arc(px + Math.cos(a) * 2.1, Math.sin(a) * 2.1, 1.3, 0, Math.PI * 2); ctx.fill();
-        }
-        ctx.fillStyle = '#fde047';
-        ctx.beginPath(); ctx.arc(px, 0, 1.1, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(56, 189, 248, 0.35)';
+      ctx.fillRect(tipGap + 318, -5.6, 2.5, 11.2);
+      ctx.fillRect(tipGap + 350, -5.8, 2.5, 11.6);
+    } else if (motif === 'titan') {
+      // Heavy orange kinetic rails & diamond vents
+      ctx.fillStyle = '#f97316';
+      ctx.fillRect(tipGap + 198, -4.5, 78, 1.7);
+      ctx.fillRect(tipGap + 198, 2.8, 78, 1.7);
+      ctx.fillStyle = '#fdba74';
+      for (const dx of [218, 246]) {
+        ctx.beginPath();
+        ctx.moveTo(tipGap + dx - 6, 0); ctx.lineTo(tipGap + dx, -2.5);
+        ctx.lineTo(tipGap + dx + 6, 0); ctx.lineTo(tipGap + dx, 2.5);
+        ctx.closePath(); ctx.fill();
       }
-    } else if (motif === 'bunny') {
-      ctx.fillStyle = '#ffffff';
-      ctx.beginPath(); ctx.ellipse(tipGap + 230, -1.8, 1.2, 3, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.beginPath(); ctx.ellipse(tipGap + 234, -1.8, 1.2, 3, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.beginPath(); ctx.arc(tipGap + 232, 1.6, 2.5, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#fde047';
-      ctx.beginPath(); ctx.arc(tipGap + 260, 0, 2.2, 0, Math.PI * 2); ctx.fill();
-    } else if (motif === 'honey') {
-      ctx.fillStyle = '#1c1917';
-      for (let hx = tipGap + 204; hx < tipGap + 272; hx += 12) {
-        ctx.fillRect(hx, -4.6, 4.5, 9.2);
+      ctx.strokeStyle = '#f97316';
+      ctx.lineWidth = 1.2;
+      for (let gx = tipGap + 298; gx <= tipGap + 368; gx += 14) {
+        ctx.beginPath(); ctx.moveTo(gx, -5.3); ctx.lineTo(gx + 5, 5.3); ctx.stroke();
       }
-      ctx.fillStyle = '#fde047';
-      ctx.fillRect(tipGap + 322, -5.6, 6, 11.2);
-      ctx.fillRect(tipGap + 344, -5.8, 6, 11.6);
-    } else if (motif === 'galaxy') {
-      ctx.fillStyle = '#a5f3fc';
-      for (const [sx, sy, sr] of [[212, -2, 1.2], [235, 2.2, 1.5], [254, -1.5, 1.3], [268, 1.8, 1.1]]) {
-        ctx.beginPath(); ctx.arc(tipGap + sx, sy, sr, 0, Math.PI * 2); ctx.fill();
+    } else if (motif === 'optic') {
+      // Glowing cyan laser conduit & collimator nodes
+      ctx.fillStyle = '#22d3ee';
+      ctx.fillRect(tipGap + 30, -0.7, 150, 1.4);
+      ctx.fillRect(tipGap + 198, -1.5, 78, 3.0);
+      for (const nx of [216, 256]) {
+        ctx.fillStyle = '#083344';
+        ctx.beginPath(); ctx.arc(tipGap + nx, 0, 3.5, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#67e8f9'; ctx.lineWidth = 1.1; ctx.stroke();
+        ctx.fillStyle = '#ecfeff';
+        ctx.beginPath(); ctx.arc(tipGap + nx, 0, 1.2, 0, Math.PI * 2); ctx.fill();
       }
-    } else if (motif === 'dragon') {
-      ctx.fillStyle = '#fde047';
+    } else if (motif === 'chrono') {
+      // Emerald watch-dial horology rings & tick bands
+      ctx.strokeStyle = '#34d399';
+      ctx.lineWidth = 1.2;
+      for (const cx of [222, 256]) {
+        ctx.beginPath(); ctx.arc(tipGap + cx, 0, 3.8, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(tipGap + cx, 0); ctx.lineTo(tipGap + cx, -2.8);
+        ctx.moveTo(tipGap + cx, 0); ctx.lineTo(tipGap + cx + 2.4, 0.5);
+        ctx.stroke();
+      }
+      ctx.fillStyle = 'rgba(52, 211, 153, 0.45)';
+      for (let gx = tipGap + 296; gx <= tipGap + 372; gx += 12) {
+        ctx.fillRect(gx, -5.2, 2.2, 10.4);
+      }
+    } else if (motif === 'vortex') {
+      // Helical plasma weave along shaft & forearm
+      ctx.strokeStyle = '#c084fc';
+      ctx.lineWidth = 1.4;
       ctx.beginPath();
-      ctx.moveTo(tipGap + 212, 0); ctx.lineTo(tipGap + 274, -3.5); ctx.lineTo(tipGap + 274, 3.5);
+      for (let x = 0; x <= 78; x += 6) {
+        const y = Math.sin(x * 0.24) * 3.1;
+        if (x === 0) ctx.moveTo(tipGap + 198 + x, y);
+        else ctx.lineTo(tipGap + 198 + x, y);
+      }
+      ctx.stroke();
+      ctx.strokeStyle = '#e9d5ff';
+      ctx.lineWidth = 1.0;
+      ctx.beginPath();
+      for (let x = 0; x <= 78; x += 6) {
+        const y = -Math.sin(x * 0.24) * 3.1;
+        if (x === 0) ctx.moveTo(tipGap + 198 + x, y);
+        else ctx.lineTo(tipGap + 198 + x, y);
+      }
+      ctx.stroke();
+      ctx.fillStyle = '#c084fc';
+      ctx.fillRect(tipGap + 318, -5.5, 4, 11);
+      ctx.fillRect(tipGap + 350, -5.8, 4, 11.6);
+    } else if (motif === 'prism') {
+      // Faceted indigo prism diamonds & laser edge highlight
+      ctx.fillStyle = '#818cf8';
+      for (const px of [218, 256]) {
+        ctx.beginPath();
+        ctx.moveTo(tipGap + px - 12, 0); ctx.lineTo(tipGap + px, -4.0);
+        ctx.lineTo(tipGap + px + 12, 0); ctx.lineTo(tipGap + px, 4.0);
+        ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = '#e0e7ff'; ctx.lineWidth = 0.8; ctx.stroke();
+      }
+      ctx.fillStyle = '#c7d2fe';
+      ctx.fillRect(tipGap + 196, -0.5, 82, 1.0);
+    } else if (motif === 'dragon') {
+      // Sharp imperial gold chevron filigree
+      ctx.fillStyle = '#facc15';
+      ctx.beginPath();
+      ctx.moveTo(tipGap + 198, 0); ctx.lineTo(tipGap + 234, -3.5);
+      ctx.lineTo(tipGap + 226, 0); ctx.lineTo(tipGap + 234, 3.5);
       ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#b91c1c';
+      ctx.beginPath();
+      ctx.moveTo(tipGap + 234, 0); ctx.lineTo(tipGap + 276, -3.8); ctx.lineTo(tipGap + 276, 3.8);
+      ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = '#fde047'; ctx.lineWidth = 0.9; ctx.stroke();
+      ctx.fillStyle = '#eab308';
+      ctx.fillRect(tipGap + 316, -5.6, 3, 11.2);
+      ctx.fillRect(tipGap + 352, -5.9, 3, 11.8);
     } else if (motif === 'bopbop') {
-      // Animated shimmering floating sparkles around the secret BopBop cue!
-      const phase = nowMs * 0.005;
-      for (let i = 0; i < 4; i++) {
-        const sx = tipGap + 40 + i * 65 + Math.sin(phase + i) * 8;
-        const sy = Math.sin(phase * 1.4 + i * 1.7) * 9;
-        ctx.fillStyle = i % 2 === 0 ? 'rgba(253, 224, 71, 0.85)' : 'rgba(103, 232, 249, 0.85)';
+      // Animated aurora plasma sparkles & diamond prism core
+      const phase = nowMs * 0.0055;
+      for (let i = 0; i < 5; i++) {
+        const sx = tipGap + 32 + i * 68 + Math.sin(phase + i * 1.1) * 9;
+        const sy = Math.sin(phase * 1.5 + i * 1.6) * 8.5;
+        ctx.fillStyle = i % 2 === 0 ? 'rgba(253, 224, 71, 0.9)' : 'rgba(103, 232, 249, 0.9)';
         ctx.beginPath(); ctx.arc(sx, sy, 1.8, 0, Math.PI * 2); ctx.fill();
       }
       ctx.fillStyle = '#ffffff';
-      ctx.beginPath(); ctx.arc(tipGap + 235, 0, 2.5, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(tipGap + 224, 0); ctx.lineTo(tipGap + 238, -3.8);
+      ctx.lineTo(tipGap + 252, 0); ctx.lineTo(tipGap + 238, 3.8);
+      ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#67e8f9';
+      ctx.fillRect(tipGap + 320, -5.6, 4, 11.2);
     }
   }
 

@@ -13,6 +13,7 @@ import {
   CUE_SKINS,
   SECRET_CUE_PASSWORD,
   mulberry32,
+  resolveCueSkinId,
   getCueStatParams,
 } from '../js/constants.js';
 import {
@@ -437,24 +438,27 @@ test('Cue stats impact Force, Aim length, Spin (maxTipOffset/English/draw), Turn
     }
   }
 
-  // Aim: longer aim guideline and deflection line
+  // Aim: standard cues obey <= 1/3 cap while specialist Laser / BopBop extend up to 46%/50% precision range
   const aimBalls = [createBall(0, 220, 140), createBall(1, 520, 140)];
   const pBasic = computeAimPreview(aimBalls, -0.07, () => true, basic);
+  const pDragon = computeAimPreview(aimBalls, -0.07, () => true, dragon);
   const pSupreme = computeAimPreview(aimBalls, -0.07, () => true, supreme);
   const lenTargetBasic = Math.hypot(pBasic.targetEnd.x - pBasic.hitBallX, pBasic.targetEnd.y - pBasic.hitBallY);
+  const lenTargetDragon = Math.hypot(pDragon.targetEnd.x - pDragon.hitBallX, pDragon.targetEnd.y - pDragon.hitBallY);
   const lenTargetSupreme = Math.hypot(pSupreme.targetEnd.x - pSupreme.hitBallX, pSupreme.targetEnd.y - pSupreme.hitBallY);
   const fullTargetDist = Math.hypot(pSupreme.targetFullEnd.x - pSupreme.hitBallX, pSupreme.targetFullEnd.y - pSupreme.hitBallY);
   const lenDefBasic = Math.hypot(pBasic.cueDeflectEnd.x - pBasic.ghostX, pBasic.cueDeflectEnd.y - pBasic.ghostY);
   const lenDefSupreme = Math.hypot(pSupreme.cueDeflectEnd.x - pSupreme.ghostX, pSupreme.cueDeflectEnd.y - pSupreme.ghostY);
-  assert.ok(lenTargetSupreme > lenTargetBasic + 20, `Expected extended target guideline (${lenTargetSupreme} vs ${lenTargetBasic})`);
-  assert.ok(lenTargetSupreme <= fullTargetDist / 3 + 1.5, `Expected target guideline <= 1/3 full path (${lenTargetSupreme} vs ${fullTargetDist / 3})`);
+  assert.ok(lenTargetDragon <= fullTargetDist / 3 + 1.5, `Expected standard cue guideline <= 1/3 full path (${lenTargetDragon} vs ${fullTargetDist / 3})`);
+  assert.ok(lenTargetSupreme > lenTargetBasic + 50, `Expected extended target guideline (${lenTargetSupreme} vs ${lenTargetBasic})`);
+  assert.ok(lenTargetSupreme <= fullTargetDist * 0.51 + 1.5, `Expected Supreme guideline <= 50% full path (${lenTargetSupreme} vs ${fullTargetDist * 0.5})`);
   assert.ok(lenDefSupreme > lenDefBasic + 12 && lenDefSupreme > lenDefBasic * 1.5, `Expected extended deflect guideline (${lenDefSupreme} vs ${lenDefBasic})`);
 
   // Spin: higher maxTipOffset and stronger cushion English deflection
-  assert.ok(supreme.maxTipOffset > basic.maxTipOffset + 0.15);
+  assert.ok(supreme.maxTipOffset > basic.maxTipOffset + 0.14);
   const clippedBasic = clampTipOffset(0.92, 0, basic.maxTipOffset);
   const clippedSupreme = clampTipOffset(0.92, 0, supreme.maxTipOffset);
-  assert.ok(clippedSupreme.tipX > clippedBasic.tipX + 0.15);
+  assert.ok(clippedSupreme.tipX > clippedBasic.tipX + 0.14);
 
   const railBasic = [createBall(0, 300, 250)];
   const railSupreme = [createBall(0, 300, 250)];
@@ -462,9 +466,10 @@ test('Cue stats impact Force, Aim length, Spin (maxTipOffset/English/draw), Turn
   simulateShotToRest(railSupreme, -Math.PI / 2, 0.4, clippedSupreme.tipX, 0, undefined, supreme);
   assert.ok(railSupreme[0].x > railBasic[0].x + 25, `Supreme spin rebound (${railSupreme[0].x}) should exceed Basic (${railBasic[0].x})`);
 
-  // Turn time: scales with time stat
-  assert.equal(basic.turnDuration, 28);
-  assert.equal(supreme.turnDuration, 46);
+  // Turn time: scales with time stat & specialist perks
+  assert.equal(basic.turnDuration, 32);
+  assert.equal(dragon.turnDuration, 40);
+  assert.equal(supreme.turnDuration, 58);
   assert.ok(supreme.turnDuration > dragon.turnDuration && dragon.turnDuration > basic.turnDuration);
 });
 
@@ -902,6 +907,59 @@ test('Calibrated Bot AI hits target difficulty make/runout bands and completes w
   }
   const avg4 = total4 / 6;
   assert.ok(avg4 < 45, `Expected 4-ball Hard Bot avg latency < 45ms, got ${avg4.toFixed(1)}ms`);
+});
+
+// 13. Specialist Cue Arsenal Abilities & Online 8-Ball <-> 9-Ball State Switching
+test('Specialist cues grant real distinct abilities (Break Surge, Optic Sight, Chrono +8s, Zero-Squirt, Bank Radar) & clean 8/9 transition', () => {
+  assert.equal(resolveCueSkinId('kittyPaw'), 'titanBreaker');
+  assert.equal(resolveCueSkinId('nonexistent'), 'classicMaple');
+
+  const base = getCueStatParams('classicMaple');
+  const titan = getCueStatParams('titanBreaker');
+  const optic = getCueStatParams('laserSniper');
+  const chrono = getCueStatParams('chronoMaster');
+  const vortex = getCueStatParams('vortexSpin');
+  const prism = getCueStatParams('bankPhantom');
+  const gold = getCueStatParams('royalDragon');
+
+  // Titan Breaker: 10/10 force + 1.12x break boost capped safely <= 2980px/s, zero tunneling
+  assert.equal(titan.abilityId, 'breakSurge');
+  assert.equal(titan.stats.force, 10);
+  const bReg = [createBall(0, 250, 250)];
+  const bBrk = [createBall(0, 250, 250)];
+  applyCueShot(bReg, 0, 1.0, 0, 0, titan, false);
+  applyCueShot(bBrk, 0, 1.0, 0, 0, titan, true);
+  assert.ok(bBrk[0].vx > bReg[0].vx + 120 && bBrk[0].vx <= 2980.1, `Titan break boost speed=${bBrk[0].vx}`);
+
+  // Optic Sight: long target guideline & deflection
+  assert.equal(optic.abilityId, 'opticSight');
+  const aimRack = [createBall(0, 200, 150), createBall(1, 520, 150)];
+  const pvBase = computeAimPreview(aimRack, -0.06, () => true, base);
+  const pvOptic = computeAimPreview(aimRack, -0.06, () => true, optic);
+  assert.ok(Math.hypot(pvOptic.targetEnd.x - pvOptic.hitBallX, pvOptic.targetEnd.y - pvOptic.hitBallY) > Math.hypot(pvBase.targetEnd.x - pvBase.hitBallX, pvBase.targetEnd.y - pvBase.hitBallY) * 1.5);
+
+  // Chrono Master: 56s turn + 8s pot bonus
+  assert.equal(chrono.turnDuration, 56);
+  assert.equal(chrono.potTimeBonusSec, 8);
+
+  // Vortex Magnet: reduced squirt deflection
+  assert.ok(vortex.squirtRad < base.squirtRad * 0.55);
+
+  // Phantom Prism: long 185px bank radar reflection ray
+  assert.equal(prism.aimRailReflectLen, 185);
+  const bankPv = computeAimPreview([createBall(0, 500, 250)], -Math.PI / 4, () => true, prism);
+  assert.ok(Math.hypot(bankPv.railReflectEnd.x - bankPv.ghostX, bankPv.railReflectEnd.y - bankPv.ghostY) > 140);
+
+  // Royal Dragon: 1.5x coin multiplier
+  assert.equal(gold.winCoinMult, 1.5);
+
+  // Online mode state codec preserves clean switch from 8ball to 9ball
+  const st8 = createMatchState({ gameType: '8ball', bestOf: 3 });
+  const dec8 = decodeMatchState(encodeMatchState(st8));
+  assert.equal(dec8.gameType, '8ball');
+  const st9 = createMatchState({ gameType: '9ball', bestOf: 3 });
+  const dec9 = decodeMatchState(encodeMatchState(st9));
+  assert.equal(dec9.gameType, '9ball');
 });
 
 console.log(`\nTotal passed: ${passed}`);

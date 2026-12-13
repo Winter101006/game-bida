@@ -8,6 +8,7 @@ import {
   TABLE_THEMES,
   CUE_SKINS,
   SECRET_CUE_PASSWORD,
+  resolveCueSkinId,
   getCueStatParams,
   QUICK_CHATS,
   PHYSICS_DT,
@@ -42,16 +43,16 @@ import {
   applyPushOutDecision,
   applyTurnTimeoutFoul,
 } from './rules.js';
-import { PoolRenderer } from './renderer.js?v=3';
-import { audio } from './audio.js?v=3';
-import { PoolControls } from './controls.js?v=3';
+import { PoolRenderer } from './renderer.js?v=4';
+import { audio } from './audio.js?v=4';
+import { PoolControls } from './controls.js?v=4';
 import { chooseBotMove, BOT_PROFILES } from './ai.js';
-import { OnlineManager, generateRandomRoomCode, sanitizeRoomCode, decodeMatchState } from './online.js?v=3';
+import { OnlineManager, generateRandomRoomCode, sanitizeRoomCode, decodeMatchState } from './online.js?v=4';
 
-const SVG_SOUND_ON = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>';
-const SVG_SOUND_OFF = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>';
-const SVG_TROPHY = '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>';
-const SVG_RACK = '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.4"/><path d="M12 8.6v6.8"/></svg>';
+const SVG_SOUND_ON = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5L6 9H3v6h3l5 4V5z" fill="currentColor" fill-opacity="0.2"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.8 5.2a9.5 9.5 0 0 1 0 13.6"/></svg>';
+const SVG_SOUND_OFF = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5L6 9H3v6h3l5 4V5z" fill="currentColor" fill-opacity="0.14"/><line x1="22" y1="9" x2="16" y2="15"/><line x1="16" y1="9" x2="22" y2="15"/></svg>';
+const SVG_TROPHY = '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12,2 15,8.5 22,9.3 16.8,14 18.2,21 12,17.5 5.8,21 7.2,14 2,9.3 9,8.5" fill="currentColor" fill-opacity="0.22"/></svg>';
+const SVG_RACK = '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12,3 21,8 21,16 12,21 3,16 3,8" fill="currentColor" fill-opacity="0.16"/><circle cx="12" cy="12" r="3"/></svg>';
 import {
   AVATAR_LIST,
   sanitizeAvatarId,
@@ -62,7 +63,7 @@ import {
   CHAT_ICON_SVG,
   ballEmblemSvg,
   cuePreviewSvg,
-} from './avatars.js';
+} from './avatars.js?v=4';
 
 // =========================================================================
 // PERSISTENT PREFERENCES
@@ -83,7 +84,7 @@ function savePrefs(prefs) {
 
 const saved = loadPrefs();
 const unlockedSecret = Boolean(saved.unlockedSecretCue);
-const savedCue = saved.cueSkinId && CUE_SKINS[saved.cueSkinId] ? saved.cueSkinId : 'classicMaple';
+const savedCue = resolveCueSkinId(saved.cueSkinId);
 const prefs = {
   playerName: saved.playerName || 'Cơ Thủ',
   avatarIdx: typeof saved.avatarIdx === 'number' ? saved.avatarIdx % AVATAR_LIST.length : 0,
@@ -170,6 +171,8 @@ const app = {
   lastFrameTime: performance.now(),
   chatTimers: [null, null],
   bannerTimer: null,
+  cueCategoryFilter: 'all',
+  pendingNextGameType: null,
 };
 
 // =========================================================================
@@ -185,7 +188,10 @@ const el = {
   lobbyCuePreview: document.getElementById('lobby-cue-preview'),
   lobbyCueName: document.getElementById('lobby-cue-name'),
   lobbyCueMiniStats: document.getElementById('lobby-cue-mini-stats'),
+  lobbyCueAbility: document.getElementById('lobby-cue-ability'),
   menuCuePreview: document.getElementById('menu-cue-preview'),
+  menuCueAbility: document.getElementById('menu-cue-ability'),
+  cueFilterTabs: document.getElementById('cue-filter-tabs'),
   tab8Ball: document.getElementById('tab-8ball'),
   tab9Ball: document.getElementById('tab-9ball'),
   optCallPocketBox: document.getElementById('opt-callpocket-box'),
@@ -266,6 +272,8 @@ const el = {
   btnSwapPower: document.getElementById('btn-swap-power'),
   btnToggleGuide: document.getElementById('btn-toggle-guide'),
   btnRerack: document.getElementById('btn-rerack'),
+  btnSwitch8Ball: document.getElementById('btn-switch-8ball'),
+  btnSwitch9Ball: document.getElementById('btn-switch-9ball'),
   menuThemeSwatches: document.getElementById('menu-theme-swatches'),
 
   resultModal: document.getElementById('result-modal'),
@@ -274,6 +282,8 @@ const el = {
   resultDesc: document.getElementById('result-desc'),
   resultScorePill: document.getElementById('result-score-pill'),
   resultRematchStatus: document.getElementById('result-rematch-status'),
+  btnResult8Ball: document.getElementById('btn-result-8ball'),
+  btnResult9Ball: document.getElementById('btn-result-9ball'),
   btnNextRack: document.getElementById('btn-next-rack'),
 };
 
@@ -317,7 +327,7 @@ const online = new OnlineManager({
       ? { name: prefs.playerName, avatar: AVATAR_LIST[prefs.avatarIdx].id }
       : { name: safeOppName, avatar: safeOppAvatar };
 
-    const oppCue = (opponent?.cueSkinId && CUE_SKINS[opponent.cueSkinId]) ? opponent.cueSkinId : ((meta?.cueSkinId && CUE_SKINS[meta.cueSkinId]) ? meta.cueSkinId : 'classicMaple');
+    const oppCue = resolveCueSkinId(opponent?.cueSkinId || meta?.cueSkinId || 'classicMaple');
     const p0Cue = mySeat === 0 ? prefs.cueSkinId : oppCue;
     const p1Cue = mySeat === 1 ? prefs.cueSkinId : oppCue;
     app.playerCues = [p0Cue, p1Cue];
@@ -361,8 +371,8 @@ const online = new OnlineManager({
     app.remoteAimTarget = val.angle;
     app.power = Number.isFinite(val.power) ? Math.max(0, Math.min(1, val.power)) : 0;
     app.isDraggingPower = Boolean(val.isDragging);
-    if (val.cueSkinId && CUE_SKINS[val.cueSkinId]) {
-      app.playerCues[1 - app.mySeat] = val.cueSkinId;
+    if (val.cueSkinId) {
+      app.playerCues[1 - app.mySeat] = resolveCueSkinId(val.cueSkinId);
     }
     const maxOff = getCueStatParams(getActiveCueId()).maxTipOffset;
     const clampedTip = clampTipOffset(
@@ -460,11 +470,29 @@ const online = new OnlineManager({
     showChatBubble(seat, text);
     audio.playUiClick();
   },
-  onRematchUpdate({ myVoted, opponentVoted, bothReady, seed }) {
+  onRemoteModeSwitch(payload) {
+    if (app.playMode !== 'online' || !payload) return;
+    const gt = payload.gameType === '9ball' ? '9ball' : (payload.gameType === '8ball' ? '8ball' : null);
+    if (!gt) return;
+    audio.init();
+    audio.playUiClick();
+    el.menuModal.classList.add('hidden');
+    el.resultModal.classList.add('hidden');
+    applyModeSwitch(gt, payload.seed || Date.now(), 'Đối thủ');
+  },
+  onRematchUpdate({ myVoted, opponentVoted, bothReady, seed, gameType }) {
     if (app.playMode !== 'online') return;
     if (bothReady && seed) {
       online.clearRematch();
       el.resultModal.classList.add('hidden');
+      const targetGt = (gameType === '8ball' || gameType === '9ball')
+        ? gameType
+        : (app.pendingNextGameType || app.matchState.gameType);
+      app.pendingNextGameType = null;
+      if (targetGt !== app.matchState.gameType) {
+        applyModeSwitch(targetGt, seed, 'Ván mới');
+        return;
+      }
       if (app.matchState.matchWinner !== null) {
         app.matchState.scores = [0, 0];
         app.matchState.rackNumber = 0;
@@ -474,9 +502,11 @@ const online = new OnlineManager({
     }
     el.resultRematchStatus.classList.remove('hidden');
     if (myVoted && !opponentVoted) {
-      el.resultRematchStatus.textContent = '⏳ Đã sẵn sàng — đang chờ đối thủ bấm Ván Mới...';
+      const nextLabel = (gameType === '9ball' || app.pendingNextGameType === '9ball') ? ' (9 Bi)' : ((gameType === '8ball' || app.pendingNextGameType === '8ball') ? ' (8 Bi)' : '');
+      el.resultRematchStatus.textContent = `Đã sẵn sàng${nextLabel} — đang chờ đối thủ bấm Ván Mới...`;
     } else if (!myVoted && opponentVoted) {
-      el.resultRematchStatus.textContent = 'Đối thủ đã sẵn sàng — bấm Ván Mới để tiếp tục.';
+      const oppLabel = gameType === '9ball' ? ' (chọn 9 Bi)' : (gameType === '8ball' ? ' (chọn 8 Bi)' : '');
+      el.resultRematchStatus.textContent = `Đối thủ đã sẵn sàng${oppLabel} — bấm Ván Mới để tiếp tục.`;
     }
   },
 });
@@ -796,14 +826,18 @@ function launchCueImpactFromThrust() {
     try { if (navigator.vibrate) navigator.vibrate(10); } catch {}
   }
 
+  const cueStats = getCueStatParams(t.cueSkinId || getActiveCueId());
+  const fxCol = cueStats.fxColor || '#7dd3fc';
   const cue = getBall(app.balls, 0);
   if (cue) {
-    renderer.spawnChalkDust(cue.x, cue.y, '#7dd3fc');
-    renderer.spawnImpactRing(cue.x, cue.y, 0.4 + t.power * 0.85, '#e0f2fe');
+    renderer.spawnChalkDust(cue.x, cue.y, fxCol);
+    renderer.spawnImpactRing(cue.x, cue.y, 0.4 + t.power * 0.85, fxCol);
+    if (app.matchState.isBreakShot && cueStats.breakSpeedMult > 1) {
+      renderer.spawnImpactRing(cue.x, cue.y, 1.35, '#fde047');
+    }
   }
 
-  const cueStats = getCueStatParams(t.cueSkinId || getActiveCueId());
-  applyCueShot(app.balls, t.angle, t.power, t.tipX, t.tipY, cueStats);
+  applyCueShot(app.balls, t.angle, t.power, t.tipX, t.tipY, cueStats, app.matchState.isBreakShot);
   snapshotPrevBalls(app.balls, app.prevBalls);
   app.shotTelemetry = createShotTelemetry();
   app.isSimulating = true;
@@ -844,6 +878,8 @@ function finishShotSimulation() {
 
   canonicalizeBalls(app.balls);
 
+  const shooterCueStats = getCueStatParams(app.playerCues[app.shotOwnerSeat] || getActiveCueId());
+
   if (outcome.foul) {
     audio.playFoul();
     try { if (navigator.vibrate) navigator.vibrate([40, 40, 60]); } catch {}
@@ -854,7 +890,8 @@ function finishShotSimulation() {
       ? outcome.winner === app.mySeat
       : (app.playMode === 'bot' ? outcome.winner === 0 : true);
     if (iWon) {
-      prefs.coins += 100;
+      const rewardCoins = Math.round(100 * (shooterCueStats.winCoinMult || 1));
+      prefs.coins += rewardCoins;
       prefs.wins += 1;
       savePrefs(prefs);
     }
@@ -868,7 +905,13 @@ function finishShotSimulation() {
     online.sendPostShotState(serializeBalls(app.balls), app.matchState);
   }
 
-  resetTurnClock();
+  const timeBonusSec = (!outcome.foul && outcome.type === 'continue' && app.shotTelemetry.pocketedBalls.length > 0)
+    ? (shooterCueStats.potTimeBonusSec || 0)
+    : 0;
+  resetTurnClock(timeBonusSec);
+  if (timeBonusSec > 0 && app.matchState.rackWinner === null) {
+    app.matchState.lastBanner = `${app.matchState.lastBanner} (+${timeBonusSec}s ${shooterCueStats.ability.name})`;
+  }
   syncAllUI();
 
   if (app.matchState.rackWinner !== null) {
@@ -896,10 +939,11 @@ function autoPointCueAtLegalTarget() {
   app.remoteAimTarget = bestAngle;
 }
 
-function resetTurnClock() {
+function resetTurnClock(bonusSec = 0) {
   app.turnRevision += 1;
   poolControls.cancelAllGestures();
-  const dur = getCueStatParams(getActiveCueId()).turnDuration;
+  const baseDur = getCueStatParams(getActiveCueId()).turnDuration;
+  const dur = baseDur + Math.max(0, Number(bonusSec) || 0);
   app.turnDuration = dur;
   app.turnRemaining = dur;
   app.turnDeadlineMs = performance.now() + dur * 1000;
@@ -1229,6 +1273,55 @@ function syncAllUI() {
   updateSpinUI();
   syncInteractiveStates();
   syncPushOutBar();
+
+  const isPractice = ms.gameType === 'practice';
+  if (el.btnSwitch8Ball) {
+    el.btnSwitch8Ball.classList.toggle('active', ms.gameType === '8ball');
+    el.btnSwitch8Ball.disabled = isPractice;
+  }
+  if (el.btnSwitch9Ball) {
+    el.btnSwitch9Ball.classList.toggle('active', ms.gameType === '9ball');
+    el.btnSwitch9Ball.disabled = isPractice;
+  }
+}
+
+function applyModeSwitch(nextGameType, seed, sourceLabel = '') {
+  const gt = nextGameType === '9ball' ? '9ball' : '8ball';
+  if (app.playMode === 'online' && app.immutableOnlineConfig) {
+    app.immutableOnlineConfig = { ...app.immutableOnlineConfig, gameType: gt };
+  }
+  prefs.gameType = gt;
+  savePrefs(prefs);
+  startNewMatch({
+    playMode: app.playMode,
+    mySeat: app.mySeat,
+    players: app.players,
+    playerCues: app.playerCues,
+    gameType: gt,
+    callPocketMode: app.matchState.callPocketMode,
+    bestOf: app.matchState.bestOf,
+    pushOutEnabled: app.matchState.pushOutEnabled,
+    threeFoulEnabled: app.matchState.threeFoulEnabled,
+    seed: seed || ((Date.now() ^ (Math.random() * 1e9)) >>> 0),
+  });
+  const modeLabel = gt === '9ball' ? '9 Bi' : '8 Bi';
+  const msg = sourceLabel
+    ? `${sourceLabel} đã chuyển sang thể thức ${modeLabel}`
+    : `Đã chuyển sang thể thức ${modeLabel}`;
+  setStatusBanner(msg, 'good');
+  syncLobbyPrefsUI();
+}
+
+function requestModeSwitch(nextGameType) {
+  if (app.matchState.gameType === 'practice') return;
+  const gt = nextGameType === '9ball' ? '9ball' : '8ball';
+  el.menuModal.classList.add('hidden');
+  el.resultModal.classList.add('hidden');
+  const seed = (Date.now() ^ (Math.random() * 1e9)) >>> 0;
+  if (app.playMode === 'online') {
+    online.sendModeSwitch({ gameType: gt, seed });
+  }
+  applyModeSwitch(gt, seed, app.playMode === 'online' ? 'Đã gửi yêu cầu' : '');
 }
 
 function renderBallSlots(container, playerIdx) {
@@ -1401,6 +1494,7 @@ function showResultModal() {
   const winnerIdx = ms.rackWinner;
   const winnerName = app.players[winnerIdx]?.name || `Người Chơi ${winnerIdx + 1}`;
   const isMatchOver = ms.matchWinner !== null;
+  app.pendingNextGameType = ms.gameType === 'practice' ? null : ms.gameType;
 
   el.resultIcon.innerHTML = isMatchOver ? SVG_TROPHY : SVG_RACK;
   el.resultTitle.textContent = isMatchOver
@@ -1408,6 +1502,15 @@ function showResultModal() {
     : `${winnerName} thắng ván ${ms.rackNumber}`;
   el.resultDesc.textContent = ms.lastBanner;
   el.resultScorePill.textContent = `${app.players[0].name} ${ms.scores[0]} - ${ms.scores[1]} ${app.players[1].name}`;
+
+  if (el.btnResult8Ball) {
+    el.btnResult8Ball.classList.toggle('active', app.pendingNextGameType === '8ball');
+    el.btnResult8Ball.classList.toggle('hidden', ms.gameType === 'practice');
+  }
+  if (el.btnResult9Ball) {
+    el.btnResult9Ball.classList.toggle('active', app.pendingNextGameType === '9ball');
+    el.btnResult9Ball.classList.toggle('hidden', ms.gameType === 'practice');
+  }
 
   el.btnNextRack.textContent = isMatchOver ? 'Chơi trận mới' : 'Ván tiếp theo';
   el.resultRematchStatus.classList.add('hidden');
@@ -1592,7 +1695,7 @@ function syncThemesAndCues() {
     const keys = Object.keys(TABLE_THEMES);
     btns.forEach((b, idx) => b.classList.toggle('active', keys[idx] === prefs.themeId));
   });
-  const skin = CUE_SKINS[prefs.cueSkinId] || CUE_SKINS.classicMaple;
+  const skin = CUE_SKINS[resolveCueSkinId(prefs.cueSkinId)] || CUE_SKINS.classicMaple;
   const p = getCueStatParams(skin.id);
   const svg = cuePreviewSvg(skin);
   if (el.lobbyCuePreview) el.lobbyCuePreview.innerHTML = svg;
@@ -1601,6 +1704,9 @@ function syncThemesAndCues() {
   if (el.lobbyCueMiniStats) {
     el.lobbyCueMiniStats.textContent = `Lực ${p.stats.force} • Ngắm ${p.stats.aim} • Xoáy ${p.stats.spin} • ${p.turnDuration}s`;
   }
+  const abilitySummary = `${p.ability.name}: ${p.ability.desc}`;
+  if (el.lobbyCueAbility) el.lobbyCueAbility.textContent = p.ability.tag + ' — ' + p.ability.name;
+  if (el.menuCueAbility) el.menuCueAbility.textContent = abilitySummary;
 }
 
 function applySelectedCue(cueId) {
@@ -1644,16 +1750,26 @@ function renderCueGallery() {
   const buildSegs = (val, cls) => {
     let html = '<div class="stat-segs">';
     for (let i = 1; i <= 10; i++) {
-      html += `<span class="stat-seg ${i <= val ? `on ${cls}` : ''}"></span>`;
+      html += `<span class="stat-seg ${i <= val ? `on ${cls}` : ''} ${i <= val && val === 10 ? 'stat-max' : ''}"></span>`;
     }
     html += '</div>';
     return html;
   };
 
+  if (el.cueFilterTabs) {
+    el.cueFilterTabs.querySelectorAll('[data-cue-cat]').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.cueCat === app.cueCategoryFilter);
+    });
+  }
+
   for (const skin of Object.values(CUE_SKINS)) {
+    if (app.cueCategoryFilter !== 'all' && skin.category !== app.cueCategoryFilter) {
+      if (!(app.cueCategoryFilter === 'special' && skin.secret)) continue;
+    }
     const locked = Boolean(skin.secret && !prefs.unlockedSecretCue);
     const equipped = !locked && prefs.cueSkinId === skin.id;
     const params = getCueStatParams(skin.id);
+    const ab = params.ability;
 
     const card = document.createElement('div');
     card.className = `cue-card ${equipped ? 'equipped' : ''} ${skin.secret ? 'secret-card' : ''}`;
@@ -1661,10 +1777,14 @@ function renderCueGallery() {
 
     card.innerHTML = `
       <div class="cue-card-head">
-        <span style="font-size:13px; font-weight:700; color:${skin.secret ? '#d4a853' : '#f1f5f9'};">${skin.name}</span>
-        <span class="cue-rarity-pill ${skin.secret ? 'secret' : ''}">${locked ? 'Bí mật' : skin.rarity}</span>
+        <span style="font-size:13px; font-weight:700; color:${skin.secret ? '#fde047' : '#f1f5f9'};">${skin.name}</span>
+        <span class="cue-rarity-pill ${skin.secret ? 'secret' : ''}" style="border-color:${skin.fxColor || '#38bdf8'}55; color:${skin.secret ? '#fde047' : (skin.fxColor || '#bae6fd')};">${locked ? 'Bí mật' : ab.tag}</span>
       </div>
       <div class="cue-preview-bar">${cuePreviewSvg(skin)}</div>
+      <div class="cue-ability-box">
+        <div class="cue-ability-title">${ab.name}</div>
+        <div class="cue-ability-desc">${ab.desc}</div>
+      </div>
       <div class="stat-row"><span>Lực</span>${buildSegs(skin.stats.force, 'force')}<span>${skin.stats.force}/10</span></div>
       <div class="stat-row"><span>Tia ngắm</span>${buildSegs(skin.stats.aim, 'aim')}<span>${skin.stats.aim}/10</span></div>
       <div class="stat-row"><span>Độ xoáy</span>${buildSegs(skin.stats.spin, 'spin')}<span>${skin.stats.spin}/10</span></div>
@@ -1752,6 +1872,12 @@ function syncLobbyPrefsUI() {
 
   document.querySelectorAll('[data-bestof]').forEach((b) => {
     b.classList.toggle('active', Number(b.dataset.bestof) === prefs.bestOf);
+  });
+  document.querySelectorAll('[data-online-gametype]').forEach((b) => {
+    b.classList.toggle('active', b.dataset.onlineGametype === prefs.gameType);
+  });
+  document.querySelectorAll('[data-online-bestof]').forEach((b) => {
+    b.classList.toggle('active', Number(b.dataset.onlineBestof) === prefs.bestOf);
   });
   document.querySelectorAll('[data-callpocket]').forEach((b) => {
     b.classList.toggle('active', b.dataset.callpocket === prefs.callPocketMode);
@@ -1859,6 +1985,64 @@ function bindEvents() {
     });
   });
 
+  document.querySelectorAll('[data-online-gametype]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      prefs.gameType = btn.dataset.onlineGametype === '9ball' ? '9ball' : '8ball';
+      savePrefs(prefs);
+      syncLobbyPrefsUI();
+      audio.playUiClick();
+    });
+  });
+
+  document.querySelectorAll('[data-online-bestof]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      prefs.bestOf = Number(btn.dataset.onlineBestof) || 1;
+      savePrefs(prefs);
+      syncLobbyPrefsUI();
+      audio.playUiClick();
+    });
+  });
+
+  el.cueFilterTabs?.querySelectorAll('[data-cue-cat]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      app.cueCategoryFilter = btn.dataset.cueCat || 'all';
+      renderCueGallery();
+      audio.playUiClick();
+    });
+  });
+
+  el.btnSwitch8Ball?.addEventListener('click', () => {
+    if (app.matchState.gameType === '8ball') {
+      el.menuModal.classList.add('hidden');
+      return;
+    }
+    audio.playUiClick();
+    requestModeSwitch('8ball');
+  });
+
+  el.btnSwitch9Ball?.addEventListener('click', () => {
+    if (app.matchState.gameType === '9ball') {
+      el.menuModal.classList.add('hidden');
+      return;
+    }
+    audio.playUiClick();
+    requestModeSwitch('9ball');
+  });
+
+  el.btnResult8Ball?.addEventListener('click', () => {
+    app.pendingNextGameType = '8ball';
+    el.btnResult8Ball.classList.add('active');
+    el.btnResult9Ball?.classList.remove('active');
+    audio.playUiClick();
+  });
+
+  el.btnResult9Ball?.addEventListener('click', () => {
+    app.pendingNextGameType = '9ball';
+    el.btnResult9Ball.classList.add('active');
+    el.btnResult8Ball?.classList.remove('active');
+    audio.playUiClick();
+  });
+
   document.querySelectorAll('[data-callpocket]').forEach((btn) => {
     btn.addEventListener('click', () => {
       prefs.callPocketMode = btn.dataset.callpocket;
@@ -1917,7 +2101,7 @@ function bindEvents() {
     audio.init();
     audio.playUiClick();
     const botLabels = { easy: 'Bot Dễ', medium: 'Bot Pro', hard: 'Bot Cao Thủ' };
-    const botCueByDiff = { easy: 'classicMaple', medium: 'sakuraDream', hard: 'royalDragon' };
+    const botCueByDiff = { easy: 'classicMaple', medium: 'laserSniper', hard: 'royalDragon' };
     startNewMatch({
       playMode: 'bot',
       players: [
@@ -2088,22 +2272,31 @@ function bindEvents() {
     const isMatchOver = app.matchState.matchWinner !== null;
     if (app.playMode === 'online') {
       if (isMatchOver) {
-        // Reset series score on next match
         app.matchState.scores = [0, 0];
         app.matchState.rackNumber = 0;
       }
       const nextSeed = (Date.now() ^ (Math.random() * 1e9)) >>> 0;
-      await online.voteRematch(nextSeed);
+      const targetGt = (app.pendingNextGameType === '8ball' || app.pendingNextGameType === '9ball')
+        ? app.pendingNextGameType
+        : app.matchState.gameType;
+      await online.voteRematch(nextSeed, targetGt);
       return;
     }
 
     el.resultModal.classList.add('hidden');
+    const chosenGt = (app.pendingNextGameType === '8ball' || app.pendingNextGameType === '9ball')
+      ? app.pendingNextGameType
+      : app.matchState.gameType;
+    if (chosenGt !== app.matchState.gameType) {
+      applyModeSwitch(chosenGt);
+      return;
+    }
     if (isMatchOver) {
       startNewMatch({
         playMode: app.playMode,
         players: app.players,
         playerCues: app.playerCues,
-        gameType: app.matchState.gameType,
+        gameType: chosenGt,
         callPocketMode: app.matchState.callPocketMode,
         bestOf: app.matchState.bestOf,
       });

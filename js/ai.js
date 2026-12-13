@@ -774,13 +774,15 @@ function verifyCandidateShot(matchState, balls, cand, cueStats) {
   const forbidEight = potBallId !== 8 && matchState.gameType === '8ball';
   const cueRef = getBall(balls, 0);
   const objRef = getBall(balls, cand.ballId);
-  const simSlice = (rad = 120, maxObs = 5) => (cueRef && objRef && cand.kind === 'direct')
+  const simSlice = (rad = 120, maxObs = 5) => (cueRef && objRef && cand.kind !== 'bank')
     ? cloneCorridorBalls(balls, cueRef, objRef, cand, rad, maxObs)
     : cloneBalls(balls);
 
   const step = clamp(5.8 / Math.max(90, cand.distCueToGhost), 0.0055, 0.024);
   const rawAngles = cand.kind === 'bank'
-    ? [cand.angle, cand.angle + 0.024, cand.angle - 0.024, cand.angle + 0.044]
+    ? (balls.length > 10
+      ? [cand.angle, cand.angle + 0.024, cand.angle - 0.024]
+      : [cand.angle, cand.angle + 0.024, cand.angle - 0.024, cand.angle + 0.044])
     : [
       cand.angle,
       cand.rawAngle ?? cand.angle,
@@ -807,6 +809,7 @@ function verifyCandidateShot(matchState, balls, cand, cueStats) {
       maxTime: maxSimTime,
       maxHitTime,
       maxPostHitTime,
+      microSteps: balls.length > 10 ? 3 : 4,
       targetBallId: potBallId,
       earlyExitOnOutcome: true,
       forbidEight,
@@ -905,7 +908,7 @@ function optimizePositionalSpin(matchState, balls, cand, bestVerified, cueStats)
   const simDt = PHYSICS_DT;
   const cueRef = getBall(balls, 0);
   const objRef = getBall(balls, cand.ballId);
-  const simSlice = () => (cueRef && objRef && cand.kind === 'direct')
+  const simSlice = () => (cueRef && objRef && cand.kind !== 'bank')
     ? cloneCorridorBalls(balls, cueRef, objRef, cand, 130, 4)
     : cloneBalls(balls);
 
@@ -1122,7 +1125,7 @@ function findLegalSafetyOrKick(matchState, balls, cue, targetIds, difficulty, cu
 function confirmShotExact960Hz(matchState, balls, cand, shot, cueStats) {
   const cueRef = getBall(balls, 0);
   const objRef = getBall(balls, cand.ballId);
-  const useCorridor = balls.length > 10 && cueRef && objRef && cand.kind === 'direct';
+  const useCorridor = balls.length > 10 && cueRef && objRef && cand.kind !== 'bank';
   const simBalls = useCorridor
     ? cloneCorridorBalls(balls, cueRef, objRef, cand, 165, 4)
     : cloneBalls(balls);
@@ -1133,7 +1136,7 @@ function confirmShotExact960Hz(matchState, balls, cand, shot, cueStats) {
   applyCueShot(simBalls, shot.angle, shot.power, shot.tipX || 0, shot.tipY || 0, cueStats);
   const cue = getBall(simBalls, 0);
   const targetBall = getBall(simBalls, potBallId);
-  const maxSteps = Math.ceil(5.5 / PHYSICS_DT);
+  const maxSteps = Math.ceil(4.6 / PHYSICS_DT);
   let potTime = null;
 
   for (let s = 0; s < maxSteps; s++) {
