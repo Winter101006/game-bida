@@ -43,8 +43,8 @@ import {
   applyPushOutDecision,
   applyTurnTimeoutFoul,
 } from './rules.js';
-import { PoolRenderer } from './renderer.js?v=4';
-import { audio } from './audio.js?v=4';
+import { PoolRenderer } from './renderer.js?v=6';
+import { audio } from './audio.js?v=6';
 import { PoolControls } from './controls.js?v=4';
 import { chooseBotMove, BOT_PROFILES } from './ai.js';
 import { OnlineManager, generateRandomRoomCode, sanitizeRoomCode, decodeMatchState } from './online.js?v=4';
@@ -167,6 +167,9 @@ const app = {
   botRackHot: null,
 
   lastFrameTime: performance.now(),
+  lastRenderedTimerPct: -1,
+  lastRenderedTimerColor: '',
+  lastRenderedTurnIdx: -1,
   chatTimers: [null, null],
   bannerTimer: null,
   cueCategoryFilter: 'all',
@@ -724,6 +727,9 @@ function startNewMatch({ playMode, mySeat = 0, players, playerCues = null, gameT
   app.tipX = 0;
   app.tipY = 0;
   app.isSimulating = false;
+  app.accumulator = 0;
+  app.lastFrameTime = performance.now();
+  app.lastRenderedTimerPct = -1;
   app.cueThrustAnim.active = false;
   app.botRackHot = null;
   renderer.resetTrayAnimations();
@@ -768,6 +774,9 @@ function startNextRack(customSeed = null) {
   app.tipX = 0;
   app.tipY = 0;
   app.isSimulating = false;
+  app.accumulator = 0;
+  app.lastFrameTime = performance.now();
+  app.lastRenderedTimerPct = -1;
   app.cueThrustAnim.active = false;
   app.botRackHot = null;
   renderer.resetTrayAnimations();
@@ -840,6 +849,7 @@ function launchCueImpactFromThrust() {
   app.shotTelemetry = createShotTelemetry();
   app.isSimulating = true;
   app.accumulator = 0;
+  app.lastFrameTime = performance.now();
   app.isLocalShotPendingSync = t.isLocal;
 
   app.tipX = 0;
@@ -1086,7 +1096,7 @@ function snapshotPrevBalls(src, dst) {
 
 function mainLoop(nowMs) {
   requestAnimationFrame(mainLoop);
-  const rawDt = Math.min(0.05, Math.max(0.001, (nowMs - app.lastFrameTime) / 1000));
+  const rawDt = Math.min(0.034, Math.max(0.001, (nowMs - app.lastFrameTime) / 1000));
   app.lastFrameTime = nowMs;
 
   if (app.screen !== 'game') return;
@@ -1146,7 +1156,7 @@ function mainLoop(nowMs) {
     app.turnDeadlineMs = nowMs + app.turnRemaining * 1000;
     app.accumulator += rawDt;
     let steps = 0;
-    while (app.accumulator >= PHYSICS_DT && steps < 10) {
+    while (app.accumulator >= PHYSICS_DT && steps < 5) {
       snapshotPrevBalls(app.balls, app.prevBalls);
       stepPhysics(app.balls, app.shotTelemetry, PHYSICS_DT);
       app.accumulator -= PHYSICS_DT;
@@ -1183,6 +1193,9 @@ function mainLoop(nowMs) {
         finishShotSimulation();
         break;
       }
+    }
+    if (app.isSimulating && app.accumulator > PHYSICS_DT) {
+      app.accumulator = PHYSICS_DT * 0.999;
     }
   } else if (!(app.cueThrustAnim.active && !app.cueThrustAnim.impactFired) && app.matchState.rackWinner === null && app.matchState.gameType !== 'practice') {
     // Wall-clock deadline turn countdown (independent of render FPS)
@@ -1388,8 +1401,19 @@ function fillBallSlotNode(slot, ballId, highlight) {
 function updateTurnTimerVisuals() {
   const pct = Math.max(0, Math.min(100, (app.turnRemaining / app.turnDuration) * 100));
   const color = app.turnRemaining <= 5 ? '#ef4444' : (app.turnRemaining <= 12 ? '#eab308' : '#22c55e');
-  const activeFrame = app.matchState.currentTurn === 0 ? el.p1Frame : el.p2Frame;
-  const idleFrame = app.matchState.currentTurn === 0 ? el.p2Frame : el.p1Frame;
+  const turnIdx = app.matchState.currentTurn;
+  if (
+    Math.abs(pct - app.lastRenderedTimerPct) < 0.45
+    && color === app.lastRenderedTimerColor
+    && turnIdx === app.lastRenderedTurnIdx
+  ) {
+    return;
+  }
+  app.lastRenderedTimerPct = pct;
+  app.lastRenderedTimerColor = color;
+  app.lastRenderedTurnIdx = turnIdx;
+  const activeFrame = turnIdx === 0 ? el.p1Frame : el.p2Frame;
+  const idleFrame = turnIdx === 0 ? el.p2Frame : el.p1Frame;
   activeFrame.style.setProperty('--timer-pct', `${pct.toFixed(1)}%`);
   activeFrame.style.setProperty('--timer-color', color);
   idleFrame.style.setProperty('--timer-pct', '0%');

@@ -7,6 +7,7 @@ class SoundEngine {
     this.muted = false;
     this.noiseBuffer = null;
     this.lastBallHitAt = 0;
+    this.lastBallNoiseAt = 0;
     this.lastRailHitAt = 0;
   }
 
@@ -118,14 +119,14 @@ class SoundEngine {
   playBallHit(speed = 400) {
     if (!this._canPlay()) return;
     const now = performance.now();
-    if (now - this.lastBallHitAt < 11 && speed < 850) return;
+    if (now - this.lastBallHitAt < 14) return;
     this.lastBallHitAt = now;
 
     const norm = Math.max(0.04, Math.min(1, speed / 1200));
     const t = this.ctx.currentTime;
     const out = this._out();
 
-    // Aramith phenolic resin modal acoustics: ultra-crisp 2.15k + 3.45k + 5.1k partials & 3ms noise crack
+    // Aramith phenolic resin modal acoustics: ultra-crisp 2.15k + 3.45k + 5.1k partials & throttled 3ms noise crack
     const freqs = [2150 + norm * 420, 3450 + norm * 520, 5100 + norm * 650];
     const gains = [0.22, 0.14, 0.08];
     const ampScale = 0.12 + norm * 0.92;
@@ -144,7 +145,8 @@ class SoundEngine {
       osc.stop(t + 0.032);
     }
 
-    if (this.noiseBuffer) {
+    if (this.noiseBuffer && (now - this.lastBallNoiseAt >= 22)) {
+      this.lastBallNoiseAt = now;
       const src = this.ctx.createBufferSource();
       src.buffer = this.noiseBuffer;
       const bp = this.ctx.createBiquadFilter();
@@ -165,7 +167,7 @@ class SoundEngine {
   playRailHit(speed = 300) {
     if (!this._canPlay()) return;
     const now = performance.now();
-    if (now - this.lastRailHitAt < 18) return;
+    if (now - this.lastRailHitAt < 24) return;
     this.lastRailHitAt = now;
 
     const norm = Math.max(0.05, Math.min(1, speed / 950));
