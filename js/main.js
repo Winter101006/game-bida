@@ -59,8 +59,6 @@ import {
   renderAvatarContent,
   starBadgeSvg,
   GOLD_COINS_SVG,
-  LIGHTNING_ICON_SVG,
-  CHAT_ICON_SVG,
   ballEmblemSvg,
   cuePreviewSvg,
 } from './avatars.js?v=4';

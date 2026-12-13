@@ -1461,7 +1461,9 @@ body.in-active-match:not(.allow-portrait) .portrait-overlay { display: none; }
    ========================================================================= */
 @media (max-width: 600px) and (orientation: portrait) {
   .hide-sm { display: none; }
-  .lobby-screen { padding: 10px 12px; }
+  .lobby-screen { padding: 10px 10px; }
+  .lobby-topbar { padding: 8px 10px; gap: 8px; margin-bottom: 10px; }
+  .name-input { width: 84px; }
   .lobby-modes-grid { grid-template-columns: 1fr; }
   .mode-card { min-height: 116px; }
 
