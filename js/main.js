@@ -42,11 +42,11 @@ import {
   applyPushOutDecision,
   applyTurnTimeoutFoul,
 } from './rules.js';
-import { PoolRenderer } from './renderer.js';
+import { PoolRenderer } from './renderer.js?v=2';
 import { audio } from './audio.js';
 import { PoolControls } from './controls.js';
 import { chooseBotMove, BOT_PROFILES } from './ai.js';
-import { OnlineManager, generateRandomRoomCode, sanitizeRoomCode, decodeMatchState } from './online.js';
+import { OnlineManager, generateRandomRoomCode, sanitizeRoomCode, decodeMatchState } from './online.js?v=2';
 import {
   AVATAR_LIST,
   sanitizeAvatarId,

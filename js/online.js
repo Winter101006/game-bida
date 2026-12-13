@@ -12,7 +12,6 @@ const FIREBASE_CONFIG = {
 };
 
 const ROOT_PUBLIC_ROOMS = 'rooms/BIDA_DIRECTORY/players';
-const FALLBACK_PUBLIC_ROOMS = 'publicRooms';
 const ROOT_ROOMS = 'rooms';
 
 function fbMatchRoomPath(code) {
@@ -149,7 +148,6 @@ export class OnlineManager {
 
     // Firebase refs
     this.publicRoomsRef = null;
-    this.fallbackPublicRoomsRef = null;
     this.publishedRoomPath = null;
     this.roomRef = null;
     this.myPlayerRef = null;
@@ -229,17 +227,16 @@ export class OnlineManager {
       updatedAt: this._fbTimestamp(),
     };
 
-    const candidatePaths = [`${ROOT_PUBLIC_ROOMS}/${code}`, `${FALLBACK_PUBLIC_ROOMS}/BIDA_${code}`];
-    for (const path of candidatePaths) {
-      try {
-        const pubRef = this.db.ref(path);
-        await pubRef.set(payload);
-        try { pubRef.onDisconnect().remove(); } catch {}
-        this.publishedRoomPath = path;
-        return true;
-      } catch {}
+    const path = `${ROOT_PUBLIC_ROOMS}/${code}`;
+    try {
+      const pubRef = this.db.ref(path);
+      await pubRef.set(payload);
+      try { pubRef.onDisconnect().remove(); } catch {}
+      this.publishedRoomPath = path;
+      return true;
+    } catch {
+      return false;
     }
-    return false;
   }
 
   _updatePublicRoomPlayerCount(count, codeOverride = null) {
@@ -302,35 +299,15 @@ export class OnlineManager {
       return;
     }
     if (this.publicRoomsRef) this.publicRoomsRef.off();
-    if (this.fallbackPublicRoomsRef) this.fallbackPublicRoomsRef.off();
-
-    let dirVal = null;
-    let fbVal = null;
-    const emit = () => onRoomsUpdate(this._filterPublicRooms(dirVal, fbVal));
 
     this.publicRoomsRef = this.db.ref(ROOT_PUBLIC_ROOMS);
     this.publicRoomsRef.on(
       'value',
       (snap) => {
-        dirVal = snap.val();
-        emit();
+        onRoomsUpdate(this._filterPublicRooms(snap.val(), null));
       },
       () => {
-        dirVal = null;
-        emit();
-      }
-    );
-
-    this.fallbackPublicRoomsRef = this.db.ref(FALLBACK_PUBLIC_ROOMS);
-    this.fallbackPublicRoomsRef.on(
-      'value',
-      (snap) => {
-        fbVal = snap.val();
-        emit();
-      },
-      () => {
-        fbVal = null;
-        emit();
+        onRoomsUpdate([]);
       }
     );
   }
@@ -340,11 +317,8 @@ export class OnlineManager {
       if (onRoomsUpdate) onRoomsUpdate([]);
       return [];
     }
-    const [dirSnap, fbSnap] = await Promise.all([
-      this.db.ref(ROOT_PUBLIC_ROOMS).once('value').catch(() => null),
-      this.db.ref(FALLBACK_PUBLIC_ROOMS).once('value').catch(() => null),
-    ]);
-    const list = this._filterPublicRooms(dirSnap ? dirSnap.val() : null, fbSnap ? fbSnap.val() : null);
+    const dirSnap = await this.db.ref(ROOT_PUBLIC_ROOMS).once('value').catch(() => null);
+    const list = this._filterPublicRooms(dirSnap ? dirSnap.val() : null, null);
     if (onRoomsUpdate) onRoomsUpdate(list);
     return list;
   }
@@ -462,9 +436,8 @@ export class OnlineManager {
         this._startHostWaitCountdown();
         this._startHeartbeat();
         return { code, transport: 'firebase' };
-      } catch (err) {
-        console.warn('[BidaOnline] Firebase createRoom fallback to PeerJS:', err?.message || err);
-        // Firebase rules denied write -> clean up any partial nodes so Guest never split-brains!
+      } catch {
+        // Firebase match write denied -> clean up any partial nodes and use PeerJS P2P cleanly
         this._detachRoomListeners();
         await this._unpublishPublicRoom();
         try { myPlayerRef?.onDisconnect().cancel(); } catch {}
@@ -498,7 +471,7 @@ export class OnlineManager {
         }
       }, 8000);
 
-      peer.on('open', () => {
+      peer.on('open', async () => {
         if (settled) return;
         settled = true;
         clearTimeout(timer);
@@ -545,13 +518,16 @@ export class OnlineManager {
 
         this._startHostWaitCountdown();
         this._startHeartbeat();
-        this._publishPublicRoom(code, {
-          playerName,
-          playerAvatar,
-          gameType,
-          callPocketMode,
-          bestOf,
-        }, 'peerjs').catch(() => {});
+        await Promise.race([
+          this._publishPublicRoom(code, {
+            playerName,
+            playerAvatar,
+            gameType,
+            callPocketMode,
+            bestOf,
+          }, 'peerjs'),
+          new Promise((r) => setTimeout(r, 2500)),
+        ]);
         resolve({ code, transport: 'peerjs' });
       });
 
